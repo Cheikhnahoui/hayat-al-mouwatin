@@ -126,7 +126,7 @@ L.get('/article/:slugid', async (req, res, next) => {
   const ts = Date.now();
   const adv = { inline: (await ads.pick('article_inline', { isBot: isBot(req) })), below: (await ads.pick('article_below', { isBot: isBot(req) })) };
   const tags = (await content.tagsFor(id, lang));
-  const img = a.img_file ? `/uploads/${a.img_medium || a.img_file}` : undefined;
+  const img = a.img_file ? `/uploads/${a.img_medium || a.img_file}` : (require('../views/public/components').youtubeThumb(a.video_url) || settings.get('default_cover') || undefined);
   const siteName = lang === 'ar' ? settings.get('site_name_ar') : settings.get('site_name_fr');
   const desc = a.seo_description || a.summary || stripTags(a.content).slice(0, 160);
   const jsonld = {

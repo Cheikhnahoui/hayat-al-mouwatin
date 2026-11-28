@@ -116,7 +116,7 @@ const HOME_SECTIONS = [
   ['hero', ['الخبر الرئيسي والمميزة', 'À la une']], ['latest', ['آخر الأخبار', 'Dernières actualités']], ['popular', ['الأكثر قراءة', 'Les plus lus']], ['trending', ['الأكثر تداولاً', 'Tendances']],
   ['categories', ['أقسام التصنيفات', 'Sections par catégorie']], ['interviews', ['حوارات', 'Interviews']], ['investigations', ['تحقيقات', 'Enquêtes']], ['opinions', ['مقالات وآراء', 'Opinions']], ['videos', ['فيديو', 'Vidéos']],
 ];
-const uploadAssets = multer({ storage: multer.memoryStorage(), limits: { fileSize: config.maxImageBytes, files: 2 } });
+const uploadAssets = multer({ storage: multer.memoryStorage(), limits: { fileSize: config.maxImageBytes, files: 3 } });
 function settingsPage(req, res, err) {
   const c = K.ctxFor(req), { L } = c, s = settings.all();
   const on = new Set(s.home_sections.split(',')), order = s.home_sections.split(',').filter((k) => HOME_SECTIONS.some((h) => h[0] === k));
@@ -128,6 +128,8 @@ function settingsPage(req, res, err) {
 <div class="box f"><h3>${esc(L('الموقع', 'Site'))}</h3><div class="row2">${inp('site_name_ar', L('اسم الموقع (عربي)', 'Nom (AR)'), 'dir="rtl"')}${inp('site_name_fr', L('اسم الموقع (فرنسي)', 'Nom (FR)'))}</div>
 <label>${esc(L('الوصف (عربي)', 'Description (AR)'))}<textarea name="description_ar" rows="2" dir="rtl">${esc(s.description_ar)}</textarea></label><label>${esc(L('الوصف (فرنسي)', 'Description (FR)'))}<textarea name="description_fr" rows="2">${esc(s.description_fr)}</textarea></label>
 <div class="row2"><label>${esc(L('الشعار', 'Logo'))} <img src="${esc(s.logo)}" alt="" width="40"><input type="file" name="logo" accept="image/*"></label><label>${esc(L('أيقونة الموقع', 'Favicon'))} <img src="${esc(s.favicon)}" alt="" width="24"><input type="file" name="favicon" accept="image/*"></label></div>
+<div class="row2"><label>${esc(L('الواجهة الافتراضية للأخبار (تُستعمل عندما لا يحتوي الخبر على صورة أو فيديو)', 'Visuel par défaut des articles (utilisé quand un article n’a ni image ni vidéo)'))} <img src="${esc(s.default_cover)}" alt="" width="96" style="display:block;margin-block:4px;border-radius:6px"><input type="file" name="default_cover" accept="image/*"></label>
+<label class="chk"><input type="checkbox" name="reset_default_cover" value="1"> ${esc(L('استعادة الواجهة الافتراضية الأصلية', 'Rétablir le visuel d’origine'))}</label></div>
 <div class="row2"><label>${esc(L('اللون الأساسي', 'Couleur principale'))}<input type="color" name="color_primary" value="${esc(s.color_primary)}"></label><label>${esc(L('اللون الداكن', 'Couleur foncée'))}<input type="color" name="color_primary_dark" value="${esc(s.color_primary_dark)}"></label></div></div>
 <div class="box f"><h3>${esc(L('التواصل والشبكات', 'Contact & réseaux'))}</h3><div class="row2">${inp('contact_email', L('البريد', 'E-mail'), 'type="email"')}${inp('phone', L('الهاتف', 'Téléphone'))}${['facebook', 'x', 'youtube', 'instagram', 'whatsapp'].map((k) => inp('social_' + k, k, 'type="url" placeholder="https://"')).join('')}</div></div>
 <div class="box f"><h3>${esc(L('اللغات', 'Langues'))}</h3><div class="row2"><label>${esc(L('اللغة الافتراضية', 'Langue par défaut'))}<select name="default_lang"><option value="ar" ${s.default_lang === 'ar' ? 'selected' : ''}>العربية</option><option value="fr" ${s.default_lang === 'fr' ? 'selected' : ''}>Français</option></select></label>
@@ -143,7 +145,7 @@ ${chk('breaking_enabled', L('تفعيل شريط العاجل', 'Activer le band
 }
 router.get('/settings', need('settings.manage'), (req, res) => settingsPage(req, res));
 router.post('/settings', need('settings.manage'), (req, res) => {
-  uploadAssets.fields([{ name: 'logo', maxCount: 1 }, { name: 'favicon', maxCount: 1 }])(req, res, async (e) => {
+  uploadAssets.fields([{ name: 'logo', maxCount: 1 }, { name: 'favicon', maxCount: 1 }, { name: 'default_cover', maxCount: 1 }])(req, res, async (e) => {
     if (e) return settingsPage(req, res, 'too_large');
     const b = req.body || {};
     const out = {};
@@ -161,9 +163,10 @@ router.post('/settings', need('settings.manage'), (req, res) => {
     out.breaking_mode = b.breaking_mode === 'latest' ? 'latest' : 'flagged';
     out.comments_max_links = String(Math.min(5, Math.max(0, parseInt(b.comments_max_links, 10) || 0)));
     out.breaking_count = String(Math.min(15, Math.max(1, parseInt(b.breaking_count, 10) || 5)));
-    for (const k of ['logo', 'favicon']) {
+    if (b.reset_default_cover) out.default_cover = settings.DEFAULTS.default_cover;
+    for (const k of ['logo', 'favicon', 'default_cover']) {
       const f = req.files?.[k]?.[0];
-      if (f) { try { const m = await M.saveUpload(f, req.user.id, 'branding'); if (m.kind === 'image') out[k] = '/uploads/' + (k === 'favicon' ? m.thumb || m.file : m.medium || m.file); } catch { return settingsPage(req, res, 'unsupported'); } }
+      if (f) { try { const m = await M.saveUpload(f, req.user.id, 'branding'); if (m.kind === 'image') out[k] = '/uploads/' + (k === 'favicon' ? m.thumb || m.file : k === 'default_cover' ? m.file : m.medium || m.file); } catch { return settingsPage(req, res, 'unsupported'); } }
     }
     (await settings.set(out));
     (await audit(req, 'settings.update', 'settings', '', Object.keys(out).join(',')));

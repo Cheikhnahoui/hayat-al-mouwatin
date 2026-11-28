@@ -7,7 +7,7 @@ const { stripTags } = require('./sanitize');
 const PUBLISHED = `a.status = 'published' AND a.published_at <= datetime('now')`;
 
 const BASE = `
-  SELECT a.id, a.type, a.featured_slot, a.is_breaking, a.video_url, a.view_count, a.published_at, a.updated_at, a.author_label, a.comments_enabled, a.category_id,
+  SELECT a.id, a.type, a.featured_slot, a.is_breaking, a.video_url, a.cover_kind, a.attach_image_id, a.video_id, (a.video_id IS NOT NULL OR a.video_url <> '') AS has_video, a.view_count, a.published_at, a.updated_at, a.author_label, a.comments_enabled, a.category_id,
          t.title, t.slug, t.summary, t.seo_title, t.seo_description,
          c.key AS cat_key, c.hue AS cat_hue, ct.name AS cat_name, ct.slug AS cat_slug,
          u.id AS author_id, u.name_ar AS au_ar, u.name_fr AS au_fr,
@@ -57,7 +57,8 @@ async function categoryBySlug(lang, slug) {
 const categorySlugs = async (id) => Object.fromEntries((await db.prepare('SELECT lang, slug FROM category_translations WHERE category_id = ?').all(id)).map((r) => [r.lang, r.slug]));
 
 async function getArticle(id, lang) {
-  const r = (await db.prepare(`${BASE.replace('SELECT a.id,', 'SELECT t.content, a.id,')} WHERE a.id = @id AND ${PUBLISHED}`).get({ id, lang }));
+  const r = (await db.prepare(`${BASE.replace('SELECT a.id,', 'SELECT t.content, vm.file AS video_file, vm.mime AS video_mime, COALESCE(pm.medium, pm.file) AS poster_src, a.id,')}
+    LEFT JOIN media vm ON vm.id = a.video_id LEFT JOIN media pm ON pm.id = vm.poster_id WHERE a.id = @id AND ${PUBLISHED}`).get({ id, lang }));
   return decorate(r, lang);
 }
 // which languages is this published article available in?

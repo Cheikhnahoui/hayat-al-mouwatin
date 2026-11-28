@@ -18,6 +18,7 @@ const DEFAULTS = {
   home_sections: 'hero,latest,popular,trending,categories,interviews,investigations,opinions,videos',
   seo_keywords_ar: '', seo_keywords_fr: '',
   seo_default_image: '/img/logo.png',
+  default_cover: '/img/default-cover.jpg',   // visual used by every article that has no image and no video
   ads_enabled: '1',
   comments_enabled: '1',
   comments_mode: 'moderated',   // moderated | open

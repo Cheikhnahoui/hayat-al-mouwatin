@@ -127,3 +127,14 @@ body.adm{background:var(--bg)}
   .sidebar-stack form.inline{display:block;width:100%}
   .sidebar-stack form.inline input{width:100%;margin-bottom:6px}
 }
+
+/* article media box (upload only; the cover is automatic) */
+.mediabox{border:1px dashed var(--bd);border-radius:8px;padding:12px;margin-block:10px;background:var(--bg)}
+.mediabox h3{margin:0 0 4px}
+.mslots{display:flex;gap:10px;flex-wrap:wrap;margin-block:10px}
+.mslot{display:flex;align-items:center;gap:8px;border:1px solid var(--bd);border-radius:8px;background:var(--card);padding:6px 8px;position:relative;max-width:100%}
+.mslot[hidden]{display:none}
+.mslot img{width:88px;height:60px;object-fit:cover;border-radius:6px;background:#222}
+.mslot img[hidden]{display:none}
+.mslot .play{position:absolute;inset-inline-start:8px;top:8px;width:88px;height:60px;display:grid;place-items:center;color:#fff;font-size:22px;text-shadow:0 1px 4px #000;pointer-events:none}
+.mslot .mname{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}

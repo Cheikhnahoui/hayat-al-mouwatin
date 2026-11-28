@@ -98,10 +98,24 @@ async function saveUpload(file, userId, folder = 'general') {
   return (await db.prepare('SELECT * FROM media WHERE id = ?').get(info.lastInsertRowid));
 }
 
+async function deleteVideoPoster(m) {
+  if (m.kind !== 'video' || !m.poster_id) return;
+  const p = await db.prepare("SELECT * FROM media WHERE id = ? AND folder = 'video-thumbs'").get(m.poster_id);
+  if (!p) return;
+  await db.prepare('DELETE FROM media WHERE id = ?').run(p.id);
+  await deleteMediaFiles(p);
+}
 async function deleteMediaFiles(m) {
   for (const f of new Set([m.file, m.thumb, m.medium].filter(Boolean))) await removeFile(f);
 }
 
+// link a generated thumbnail (an image media row) to an uploaded video; the video row mirrors its sizes
+async function attachPoster(videoId, posterRow) {
+  if (!posterRow || posterRow.kind !== 'image') return;
+  await db.prepare('UPDATE media SET poster_id = ?, thumb = ?, medium = ?, width = ?, height = ? WHERE id = ? AND kind = ?')
+    .run(posterRow.id, posterRow.thumb, posterRow.medium, posterRow.width, posterRow.height, videoId, 'video');
+}
+
 const url = (m, size = 'file') => (m ? '/uploads/' + (m[size] || m.file) : null);
 
-module.exports = { saveUpload, deleteMediaFiles, url, sniff, serve, blobHost, storeFile };
+module.exports = { attachPoster, deleteVideoPoster, saveUpload, deleteMediaFiles, url, sniff, serve, blobHost, storeFile };

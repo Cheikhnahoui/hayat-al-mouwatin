@@ -1,6 +1,7 @@
 'use strict';
 const express = require('express');
 const db = require('../../db');
+const config = require('../../config');
 const A = require('../../lib/articles');
 const content = require('../../lib/content');
 const K = require('../../views/admin/kit');
@@ -69,9 +70,11 @@ async function formPage(req, res, art, values, errKey) {
   const v = (k, d = '') => (values && k in values ? values[k] : d);
   const val = (l, f) => v(`${f}_${l}`, tr[l] ? tr[l][f] : '');
   const cats = (await db.prepare('SELECT c.id, ct.name FROM categories c JOIN category_translations ct ON ct.category_id = c.id AND ct.lang = ? ORDER BY c.sort_order').all(lang));
-  const image = art && art.image_id ? (await db.prepare('SELECT * FROM media WHERE id = ?').get(art.image_id)) : null;
-  const imgId = v('image_id', art?.image_id || '');
-  const imgRow = imgId ? (await db.prepare('SELECT * FROM media WHERE id = ?').get(imgId)) : null;
+  const attachId = v('attach_image_id', art?.attach_image_id || '');
+  const attachRow = attachId ? (await db.prepare('SELECT * FROM media WHERE id = ?').get(attachId)) : null;
+  const vidId = v('video_id', art?.video_id || '');
+  const vidRow = vidId ? (await db.prepare('SELECT * FROM media WHERE id = ?').get(vidId)) : null;
+  const COVER_NOTE = { image: L('الواجهة الحالية: الصورة المرفوعة', 'Une actuelle : image importée'), content: L('الواجهة الحالية: أول صورة في نص المقال', 'Une actuelle : première image du texte'), video: L('الواجهة الحالية: غلاف الفيديو', 'Une actuelle : miniature de la vidéo'), none: L('الواجهة الحالية: الواجهة الافتراضية للموقع', 'Une actuelle : visuel par défaut du site') };
   const tagNames = async (l) => (art ? (await db.prepare('SELECT tt.name FROM article_tags at JOIN tag_translations tt ON tt.tag_id = at.tag_id AND tt.lang = ? WHERE at.article_id = ?').all(l, art.id)).map((r) => r.name).join(', ') : '');
   const authors = req.can('articles.edit_any') ? (await db.prepare(`SELECT id, name_ar, name_fr, username FROM users WHERE is_active = 1 ORDER BY name_ar`).all()) : [];
   const editable = isNew || A.canEdit(req, art);
@@ -102,10 +105,20 @@ ${editable ? `<div class="ed-tb" aria-label="editor"><button type="button" data-
 <label>${esc(L('توقيع الكاتب (اختياري)', 'Signature (facultatif)'))}<input name="author_label" value="${esc(v('author_label', art?.author_label || ''))}" maxlength="120" ${dis}></label>
 ${authors.length ? `<label>${esc(L('الكاتب', 'Auteur'))}<select name="author_id">${authors.map((u) => `<option value="${u.id}" ${(+v('author_id', art?.author_id || req.user.id)) === u.id ? 'selected' : ''}>${esc((lang === 'ar' ? u.name_ar : u.name_fr) || u.username)}</option>`).join('')}</select></label>` : ''}
 ${req.can('articles.schedule') || req.can('articles.publish') ? `<label>${esc(L('تاريخ النشر المجدول (UTC)', 'Publication programmée (UTC)'))}<input type="datetime-local" name="publish_at" value="${esc(v('publish_at', toInput(art?.publish_at)))}"></label>` : ''}</div>
-<div class="pick" data-pick="image" style="margin-block:10px"><input type="hidden" name="image_id" value="${esc(imgId)}"><img src="${imgRow ? '/uploads/' + esc(imgRow.thumb || imgRow.file) : ''}" alt="" style="${imgRow ? '' : 'display:none'}">${editable ? `<button type="button" class="btn gh sm" data-open>${esc(L('اختيار الصورة البارزة', 'Choisir l’image à la une'))}</button> <button type="button" class="btn gh sm" data-clear>✕</button>` : ''}</div>
+<div class="mediabox" data-media-area data-max-image="${config.maxImageBytes / 1048576}" data-max-video="${config.maxVideoBytes / 1048576}">
+<h3>${esc(L('الصورة أو الفيديو', 'Image ou vidéo'))}</h3>
+<p class="meta-line">${esc(L('ارفع صورة أو فيديو فقط. تُحدَّد واجهة الخبر تلقائيًا: الصورة أولًا، وإن لم توجد فغلاف الفيديو، وإلا الواجهة الافتراضية للموقع.', 'Importez seulement une image ou une vidéo. La une est choisie automatiquement : l’image, sinon la miniature de la vidéo, sinon le visuel par défaut du site.'))}</p>
+<input type="hidden" name="attach_image_id" value="${esc(attachId)}"><input type="hidden" name="video_id" value="${esc(vidId)}">
+<div class="mslots">
+<div class="mslot" data-slot="image" ${attachRow ? '' : 'hidden'}><img src="${attachRow ? '/uploads/' + esc(attachRow.thumb || attachRow.file) : ''}" alt=""><span class="mname">${esc(L('صورة', 'Image'))}</span>${editable ? '<button type="button" class="btn gh sm" data-remove="image" aria-label="remove">✕</button>' : ''}</div>
+<div class="mslot" data-slot="video" ${vidRow ? '' : 'hidden'}><img src="${vidRow && vidRow.thumb ? '/uploads/' + esc(vidRow.thumb) : ''}" alt="" ${vidRow && vidRow.thumb ? '' : 'hidden'}><span class="play" aria-hidden="true">▶</span><span class="mname">${esc(vidRow ? vidRow.original_name || L('فيديو', 'Vidéo') : L('فيديو', 'Vidéo'))}</span>${editable ? '<button type="button" class="btn gh sm" data-remove="video" aria-label="remove">✕</button>' : ''}</div>
+</div>
+${editable ? `<label class="btn gh" style="cursor:pointer">+ ${esc(L('رفع صورة أو فيديو', 'Importer une image ou une vidéo'))}<input type="file" accept="image/*,video/*" hidden multiple data-media-file></label> <span class="meta-line" data-media-status role="status"></span>` : ''}
+${art ? `<p class="meta-line">${esc(COVER_NOTE[art.cover_kind] || COVER_NOTE.none)}</p>` : ''}
+</div>
 <label class="chk"><input type="checkbox" name="comments_enabled" value="1" ${(values ? values.comments_enabled === '1' : art ? art.comments_enabled : true) ? 'checked' : ''} ${dis}> ${esc(L('السماح بالتعليقات', 'Autoriser les commentaires'))}</label></div>
 ${editable ? `<button class="btn">${esc(L('حفظ', 'Enregistrer'))}</button>` : ''}</form>
-<div id="mediaModal" class="modal"><div class="in"><div class="bar"><input id="mediaSearch" placeholder="${esc(L('بحث…', 'Rechercher…'))}"><label class="btn gh sm" style="cursor:pointer">${esc(L('رفع صورة', 'Téléverser'))}<input id="mediaUpload" type="file" accept="image/*" multiple hidden></label><span style="flex:1"></span><button type="button" class="btn gh sm" data-mclose>✕</button></div><div id="mediaGrid" class="mgrid"></div></div></div>`;
+`;
 
   let side = '';
   if (art) {

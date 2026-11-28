@@ -75,7 +75,13 @@ async function article(ctx, a, { tags, related, latest, ads, commentsList, flash
   const { lang, t } = ctx;
   const url = abs(articlePath(lang, a));
   const u = encodeURIComponent(url), ti = encodeURIComponent(a.title);
-  const embed = a.type === 'video' && a.video_url ? videoEmbedUrl(a.video_url) : null;
+  // Visual of the article (automatic): an image cover leads and any video sits inside the text; a video-only article leads with its video.
+  const embed = a.video_url ? videoEmbedUrl(a.video_url) : null;
+  const uploaded = a.video_file ? { src: `/uploads/${a.video_file}`, poster: a.poster_src ? `/uploads/${a.poster_src}` : '', mime: a.video_mime || 'video/mp4' } : null;
+  const videoHtml = uploaded
+    ? `<div class="vid vfile"><video controls playsinline preload="metadata" ${uploaded.poster ? `poster="${esc(uploaded.poster)}"` : ''}><source src="${esc(uploaded.src)}" type="${esc(uploaded.mime)}"></video></div>`
+    : embed ? `<div class="vid"><iframe src="${esc(embed)}" title="${esc(a.title)}" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>` : '';
+  const imageLeads = a.cover_kind === 'image' || a.cover_kind === 'content' || !videoHtml;
   const cap = (lang === 'ar' ? a.caption_ar : a.caption_fr);
   const auth = (await content.author(a.author_id));
   const showComments = settings.bool('comments_enabled') && a.comments_enabled;
@@ -84,8 +90,8 @@ async function article(ctx, a, { tags, related, latest, ads, commentsList, flash
 <h1>${esc(a.title)}</h1>
 ${a.summary ? `<p class="lead">${esc(a.summary)}</p>` : ''}
 <div class="meta">${a.author ? `${esc(t('by'))} ${auth ? `<a href="${authorPath(lang, auth.id)}">${esc(a.author)}</a>` : esc(a.author)} · ` : ''}<time datetime="${esc(a.published_at)}Z">${fmtDate(a.published_at, lang, true)}</time> · ${num(a.view_count, lang)} ${esc(t('views'))} · ${content.readingMinutes(a.content)} ${esc(t('min_read'))}</div>
-${embed ? `<div class="vid"><iframe src="${esc(embed)}" title="${esc(a.title)}" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>` : `<figure style="margin:0">${C.pic(a, { eager: true, size: 'large', sizes: '(max-width:860px) 100vw, 820px' }).replace('class="im"', 'class="im" style="aspect-ratio:16/9;border-radius:6px;margin-block:16px"')}${cap ? `<figcaption>${esc(cap)}</figcaption>` : ''}</figure>`}
-<div class="body">${injectInlineAd(a.content, C.adSlot(ctx, ads.inline))}</div>
+${imageLeads ? `<figure style="margin:0">${C.pic(a, { eager: true, size: 'large', sizes: '(max-width:860px) 100vw, 820px' }).replace(/class="im( hv)?"/, 'class="im" style="aspect-ratio:16/9;border-radius:6px;margin-block:16px"')}${cap ? `<figcaption>${esc(cap)}</figcaption>` : ''}</figure>` : videoHtml}
+<div class="body">${imageLeads ? videoHtml : ''}${injectInlineAd(a.content, C.adSlot(ctx, ads.inline))}</div>
 ${tags.length ? `<div class="chips" aria-label="${esc(t('tags'))}">${tags.map((x) => `<a href="${tagPath(lang, x.slug)}">#${esc(x.name)}</a>`).join('')}</div>` : ''}
 <div class="sh2"><b>${esc(t('share'))}:</b>
 <a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${ti}%20${u}">${esc(t('whatsapp'))}</a>

@@ -127,3 +127,9 @@ footer .soc-list{display:flex;gap:10px;flex-wrap:wrap}footer .soc-list a{display
   .brk .t::-webkit-scrollbar{display:none}
   .brk span{animation:none;display:inline-block}
 }
+
+/* play badge on cards of articles that contain a video */
+.im.hv{position:relative}
+.im.hv::after{content:"▶";position:absolute;inset-inline-end:8px;bottom:8px;width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.62);color:#fff;display:grid;place-items:center;font-size:14px;line-height:1;pointer-events:none}
+.vid video{position:absolute;inset:0;width:100%;height:100%;border-radius:6px;background:#000}
+.art .body .vid{margin-block:0 1.2em}

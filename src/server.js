@@ -44,8 +44,8 @@ function createApp() {
         scriptSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         fontSrc: ['https://fonts.gstatic.com'],
-        imgSrc: ["'self'", 'data:', ...(blobHost ? [blobHost] : [])],
-        mediaSrc: ["'self'", ...(blobHost ? [blobHost] : [])],
+        imgSrc: ["'self'", 'data:', 'https://i.ytimg.com', ...(blobHost ? [blobHost] : [])],
+        mediaSrc: ["'self'", 'blob:', ...(blobHost ? [blobHost] : [])],   // blob: lets the admin form read a chosen video to make its thumbnail
         frameSrc: ['https://www.youtube.com', 'https://www.youtube-nocookie.com', 'https://player.vimeo.com'],
         connectSrc: ["'self'"],
         formAction: ["'self'"],

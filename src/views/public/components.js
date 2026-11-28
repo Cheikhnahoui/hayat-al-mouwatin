@@ -2,14 +2,28 @@
 const { esc, fmtDate, num } = require('../../lib/util');
 const { articlePath, categoryPath } = require('../../lib/urls');
 
-// Image or generated placeholder (same look as the original prototype)
+const settings = require('../../lib/settings');
+const { videoEmbedUrl } = require('../../lib/sanitize');
+
+// Thumbnail of a YouTube link (used for video-only articles that have no uploaded image)
+function youtubeThumb(url) {
+  const e = url ? videoEmbedUrl(url) : null;
+  const m = e && /youtube\.com\/embed\/([\w-]+)/.exec(e);
+  return m ? `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` : null;
+}
+
+// The article's visual, chosen automatically: its cover image (uploaded image, first image of the text, or the
+// thumbnail of its video) -> YouTube thumbnail -> the site's default cover. A play badge marks articles with video.
 function pic(a, { eager = false, sizes = '(max-width:860px) 100vw, 400px', size = 'thumb' } = {}) {
   if (a.img_file) {
     const f = a.img_file;
     const set = [a.img_thumb && `/uploads/${a.img_thumb} 400w`, a.img_medium && `/uploads/${a.img_medium} 900w`, `/uploads/${f} 2000w`].filter(Boolean).join(', ');
     const src = size === 'large' ? f : (a.img_medium || f);
-    return `<div class="im"><img src="/uploads/${esc(src)}" srcset="${esc(set)}" sizes="${sizes}" alt="${esc(a.img_alt || '')}" ${a.img_w ? `width="${a.img_w}" height="${a.img_h}"` : ''} ${eager ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}></div>`;
+    return `<div class="im${a.has_video ? ' hv' : ''}"><img src="/uploads/${esc(src)}" srcset="${esc(set)}" sizes="${sizes}" alt="${esc(a.img_alt || '')}" ${a.img_w ? `width="${a.img_w}" height="${a.img_h}"` : ''} ${eager ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}></div>`;
   }
+  const yt = youtubeThumb(a.video_url);
+  const dc = yt || settings.get('default_cover');
+  if (dc) return `<div class="im${a.has_video ? ' hv' : ''}"><img src="${esc(dc)}" alt="" ${eager ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}></div>`;
   const h = a.cat_hue || 0, n = [...String(a.id)].reduce((s, x) => s + x.charCodeAt(0), 0);
   return `<div class="im"><svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" role="img" aria-label=""><defs><linearGradient id="g${a.id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h},55%,30%)"/><stop offset="1" stop-color="hsl(${(h + 30) % 360},60%,12%)"/></linearGradient></defs><rect width="160" height="100" fill="url(#g${a.id})"/><circle cx="${30 + n % 100}" cy="${22 + n % 20}" r="${14 + n % 10}" fill="hsl(${h},80%,70%)" opacity=".55"/><path d="M0 78 Q${30 + n % 30} ${50 + n % 12} 80 72 T160 ${60 + n % 15} V100 H0Z" fill="hsl(${h},50%,18%)" opacity=".85"/><path d="M0 90 Q50 ${70 + n % 12} 100 86 T160 88 V100 H0Z" fill="hsl(${h},45%,10%)"/></svg></div>`;
 }
@@ -46,4 +60,4 @@ function pager(base, page, pages, ctx) {
   return `<nav class="pager" aria-label="pagination">${items.join('')}</nav>`;
 }
 
-module.exports = { pic, card, row, hero, heroSmall, sectionHead, popList, adSlot, pager, typeTag, num };
+module.exports = { youtubeThumb, pic, card, row, hero, heroSmall, sectionHead, popList, adSlot, pager, typeTag, num };

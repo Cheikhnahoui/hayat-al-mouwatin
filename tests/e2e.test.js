@@ -308,7 +308,7 @@ const pubPath = async (id, lang) => `/${lang}/article/${id}-${encodeURIComponent
 test('publish method 1: super admin writes in Arabic only, with image + tags, publishes immediately', async () => {
   const boss = new Client(); await boss.login('boss');
   const img = await uploadImage(boss);
-  const r = await boss.p('/admin/articles', { title_ar: 'خبر عربي مباشر', summary_ar: 'ملخص', content_ar: '<h2>عنوان</h2><p>نص</p><blockquote>اقتباس</blockquote>', enabled_ar: '1', category_id: '3', type: 'news', image_id: String(img), tags_ar: 'اختبار, نشر', comments_enabled: '1' });
+  const r = await boss.p('/admin/articles', { title_ar: 'خبر عربي مباشر', summary_ar: 'ملخص', content_ar: '<h2>عنوان</h2><p>نص</p><blockquote>اقتباس</blockquote>', enabled_ar: '1', category_id: '3', type: 'news', attach_image_id: String(img), tags_ar: 'اختبار, نشر', comments_enabled: '1' });
   const id = idFrom(r, /articles\/(\d+)/);
   assert.equal((await boss.p(`/admin/articles/${id}/publish`, {})).status, 302);
   assert.equal((await db.prepare('SELECT status FROM articles WHERE id=?').get(id)).status, 'published');
@@ -458,4 +458,108 @@ test('phone layout: admin tables carry column labels for the card view; public t
   assert.match(css, /table\.resp td::before/);
   const home = (await new Client().get('/ar')).text_;
   assert.match(home, /<div class="top"><div class="w"><span>\d+ \S+ 20\d\d<\/span>/); // date is rendered (it used to be empty)
+});
+
+
+// ===================== automatic featured visual (no manual choice) =====================
+const fakeMp4 = () => Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypmp42'), Buffer.alloc(64)]);
+async function uploadVideo(client, withPoster = true) {
+  const fd = new FormData();
+  fd.append('files', new Blob([fakeMp4()], { type: 'video/mp4' }), 'clip.mp4');
+  if (withPoster) fd.append('poster', new Blob([await sharp({ create: { width: 640, height: 360, channels: 3, background: '#224488' } }).jpeg().toBuffer()], { type: 'image/jpeg' }), 'thumb.jpg');
+  const r = JSON.parse((await client.multipart('/admin/media/upload?json=1', fd)).text_);
+  return r.items[0];
+}
+async function newPublished(client, fields) {
+  const r = await client.p('/admin/articles', { content_ar: '<p>نص الخبر</p>', enabled_ar: '1', category_id: '6', type: 'news', ...fields });
+  const id = idFrom(r, /articles\/(\d+)/);
+  await client.p(`/admin/articles/${id}/publish`, {});
+  return id;
+}
+const catPage = async (catId) => (await new Client().get(`/ar/category/${encodeURIComponent((await db.prepare("SELECT slug FROM category_translations WHERE category_id=? AND lang='ar'").get(catId)).slug)}`)).text_;
+const cover = async (id) => db.prepare('SELECT image_id, attach_image_id, video_id, cover_kind FROM articles WHERE id=?').get(id);
+
+test('cover 1: an uploaded image becomes the cover automatically and shows on cards and the article page', async () => {
+  const boss = new Client(); await boss.login('boss');
+  const img = await uploadImage(boss);
+  const id = await newPublished(boss, { title_ar: 'خبر بصورة مرفوعة', attach_image_id: String(img) });
+  const c = await cover(id);
+  assert.equal(c.image_id, img); assert.equal(c.cover_kind, 'image');
+  const thumb = (await db.prepare('SELECT thumb FROM media WHERE id=?').get(img)).thumb;
+  assert.ok((await catPage(6)).includes(`/uploads/${thumb}`), 'category card uses the image');
+  assert.ok((await new Client().get('/ar')).text_.includes(`/uploads/${thumb}`), 'home uses the image');
+  const page = (await new Client().get(await pubPath(id, 'ar'))).text_;
+  assert.match(page, /<figure style="margin:0"><div class="im"[^>]*><img/); assert.ok(!/<video/.test(page));
+});
+
+test('cover 2: a video alone leads the article, its generated thumbnail is used on cards', async () => {
+  const boss = new Client(); await boss.login('boss');
+  const vid = await uploadVideo(boss);
+  assert.equal(vid.kind, 'video'); assert.ok(vid.poster_id && vid.thumb, 'thumbnail linked to the video');
+  const poster = await db.prepare("SELECT id, folder, kind FROM media WHERE id=?").get(vid.poster_id);
+  assert.equal(poster.kind, 'image'); assert.equal(poster.folder, 'video-thumbs');
+  const id = await newPublished(boss, { title_ar: 'خبر بفيديو فقط', video_id: String(vid.id), type: 'video' });
+  const c = await cover(id);
+  assert.equal(c.cover_kind, 'video'); assert.equal(c.image_id, vid.poster_id);
+  assert.ok((await catPage(6)).includes(`/uploads/${vid.thumb}`), 'card shows the video thumbnail');
+  assert.match(await catPage(6), /class="im hv"/); // play badge
+  const page = (await new Client().get(await pubPath(id, 'ar'))).text_;
+  assert.match(page, /<div class="vid vfile"><video controls[^>]*poster="\/uploads\//);
+  assert.ok(page.indexOf('<video') < page.indexOf('<div class="body">'), 'video leads, above the text');
+  assert.ok(!/<figure style="margin:0">/.test(page), 'no separate image block');
+});
+
+test('cover 3: image + video -> the image is the cover, the video is inside the article text', async () => {
+  const boss = new Client(); await boss.login('boss');
+  const img = await uploadImage(boss), vid = await uploadVideo(boss);
+  const id = await newPublished(boss, { title_ar: 'خبر بصورة وفيديو', attach_image_id: String(img), video_id: String(vid.id) });
+  const c = await cover(id);
+  assert.equal(c.cover_kind, 'image'); assert.equal(c.image_id, img);
+  const page = (await new Client().get(await pubPath(id, 'ar'))).text_;
+  assert.ok(page.indexOf('<figure style="margin:0">') < page.indexOf('<div class="body">'), 'image first');
+  const body = page.slice(page.indexOf('<div class="body">'));
+  assert.match(body, /^<div class="body"><div class="vid vfile"><video/, 'video inside the body');
+  const thumb = (await db.prepare('SELECT thumb FROM media WHERE id=?').get(img)).thumb;
+  assert.ok((await catPage(6)).includes(`/uploads/${thumb}`), 'cards use the image, not the video thumbnail');
+});
+
+test('cover 4: no media -> the site default cover; removing the image falls back to the video thumbnail', async () => {
+  const boss = new Client(); await boss.login('boss');
+  const id = await newPublished(boss, { title_ar: 'خبر بلا وسائط' });
+  assert.equal((await cover(id)).cover_kind, 'none'); assert.equal((await cover(id)).image_id, null);
+  assert.ok((await catPage(6)).includes('/img/default-cover.jpg'), 'default cover on cards');
+  const page = (await new Client().get(await pubPath(id, 'ar'))).text_;
+  assert.ok(page.includes('/img/default-cover.jpg'));
+  // remove the image later: the video thumbnail takes over automatically
+  const img = await uploadImage(boss), vid = await uploadVideo(boss);
+  const id2 = await newPublished(boss, { title_ar: 'سيُزال الصورة', attach_image_id: String(img), video_id: String(vid.id) });
+  await boss.p(`/admin/articles/${id2}/save`, { title_ar: 'سيُزال الصورة', content_ar: '<p>نص</p>', enabled_ar: '1', category_id: '6', type: 'news', attach_image_id: '', video_id: String(vid.id) });
+  const c = await cover(id2); assert.equal(c.cover_kind, 'video'); assert.equal(c.image_id, vid.poster_id);
+});
+
+test('cover 5: first image inside the text is used when nothing was attached; a YouTube link gets its thumbnail', async () => {
+  const boss = new Client(); await boss.login('boss');
+  const img = await uploadImage(boss);
+  const med = await db.prepare('SELECT medium FROM media WHERE id=?').get(img);
+  const id = await newPublished(boss, { title_ar: 'صورة داخل النص', content_ar: `<p>مقدمة</p><figure><img src="/uploads/${med.medium}" alt=""></figure>` });
+  const c = await cover(id); assert.equal(c.cover_kind, 'content'); assert.equal(c.image_id, img);
+  const yt = await newPublished(boss, { title_ar: 'فيديو يوتيوب', video_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', type: 'video' });
+  assert.equal((await cover(yt)).cover_kind, 'video');
+  assert.ok((await catPage(6)).includes('https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg'), 'YouTube thumbnail on the card');
+  const page = (await new Client().get(await pubPath(yt, 'ar'))).text_;
+  assert.match(page, /youtube\.com\/embed\/dQw4w9WgXcQ/);
+  assert.match(page, /i\.ytimg\.com/); // og:image
+});
+
+test('the article form has no featured-image chooser: only an upload area; settings hold the default cover', async () => {
+  const boss = new Client(); await boss.login('boss');
+  const form = (await boss.get('/admin/articles/new')).text_;
+  assert.match(form, /data-media-area/); assert.match(form, /name="attach_image_id"/); assert.match(form, /name="video_id"/);
+  assert.ok(!form.includes('data-pick="image"'), 'no picker button'); assert.ok(!form.includes('name="image_id"'), 'no featured image field'); assert.ok(!form.includes('id="mediaModal"'), 'no library modal');
+  const settings = require('../src/lib/settings');
+  await settings.set({ default_cover: '/img/logo.png' });
+  const id = await newPublished(boss, { title_ar: 'بواجهة الموقع المخصصة' });
+  assert.ok((await catPage(6)).includes('/img/logo.png'));
+  await settings.set({ default_cover: settings.DEFAULTS.default_cover });
+  assert.equal((await db.prepare('SELECT cover_kind k FROM articles WHERE id=?').get(id)).k, 'none');
 });
