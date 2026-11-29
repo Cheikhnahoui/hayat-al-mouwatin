@@ -61,6 +61,15 @@ function createApp() {
   }));
   app.use(compression());
 
+  // Vercel's Node helpers replace res.redirect() with a version that answers 307 by default. A 307 makes the browser
+  // re-send the POST (a form) to the new address: login ended on "Invalid CSRF token", publishing looped and created
+  // copies of the article. Always use Express's own redirect, which answers 302 (the browser then does a GET).
+  const expressRedirect = app.response.redirect;
+  app.use((req, res, next) => {
+    res.redirect = function redirect(a, b) { return typeof a === 'number' ? expressRedirect.call(this, a, b) : expressRedirect.call(this, 302, a); };
+    next();
+  });
+
   app.get('/healthz', async (req, res) => { await db.prepare('SELECT 1 AS ok').get(); res.json({ ok: true }); });
   // uploaded media: local disk, or redirect to the Vercel Blob store
   app.use('/uploads', media.serve());

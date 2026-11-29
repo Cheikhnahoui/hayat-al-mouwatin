@@ -620,3 +620,30 @@ test('opening a missing article id explains itself (and does not take long)', as
   const r = await boss.get('/admin/articles/999999');
   assert.equal(r.status, 404); assert.match(r.text_, /لم نجد هذا المقال/); assert.ok(Date.now() - t < 4000);
 });
+
+// ===================== Vercel replaces res.redirect with a 307 version =====================
+// A 307 keeps the request method, so the browser re-POSTs the form to the redirect target: publishing looped and created
+// copies of the article, login ended on "Invalid CSRF token", publishing ended on a 404. Every redirect must be a 302.
+test('behaves correctly when the platform replaces res.redirect with a 307 helper (Vercel)', async () => {
+  const app = createApp();
+  const vercelLike = (req, res) => {
+    res.redirect = (a, b) => { const s = typeof a === 'number' ? a : 307; res.statusCode = s; res.setHeader('Location', typeof a === 'number' ? b : a); res.end(); };
+    app(req, res);
+  };
+  const srv = await new Promise((r) => { const s = require('http').createServer(vercelLike).listen(0, () => r(s)); });
+  const saved = base; base = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    const boss = new Client();
+    const login = await boss.login('boss');
+    assert.equal(login.status, 302, 'login redirect must be 302, not 307');
+    assert.equal(login.headers.get('location'), '/admin');
+    const before = (await db.prepare('SELECT COUNT(*) n FROM articles').get()).n;
+    const r = await boss.p('/admin/articles', { title_ar: 'خبر على منصة 307', content_ar: '<p>x</p>', enabled_ar: '1', category_id: '1', type: 'news', intent: 'publish' });
+    assert.equal(r.status, 302, 'after publishing the redirect must be 302, not 307');
+    assert.equal(r.headers.get('location'), '/admin/articles?m=published');
+    assert.equal((await db.prepare('SELECT COUNT(*) n FROM articles').get()).n, before + 1, 'exactly one article');
+    const sidebar = await boss.p(`/admin/articles/${(await db.prepare('SELECT MAX(id) m FROM articles').get()).m}/archive`, {});
+    assert.equal(sidebar.status, 302);
+    assert.equal((await boss.req('/admin/logout', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ _csrf: boss.csrf }).toString() })).status, 302);
+  } finally { base = saved; srv.close(); }
+});
