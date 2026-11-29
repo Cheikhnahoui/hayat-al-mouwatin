@@ -5,7 +5,7 @@ const config = require('../../config');
 const A = require('../../lib/articles');
 const content = require('../../lib/content');
 const K = require('../../views/admin/kit');
-const { esc, toInput, fromInput, num } = require('../../lib/util');
+const { esc, toInput, fromInput, num, nowSql } = require('../../lib/util');
 const { articlePath } = require('../../lib/urls');
 const router = express.Router();
 
@@ -96,6 +96,14 @@ ${editable ? `<div class="ed-tb" aria-label="editor"><button type="button" data-
 <label class="chk"><input type="checkbox" name="enabled_${l}" value="1" ${en ? 'checked' : ''} ${dis}> ${esc(L(l === 'ar' ? 'نشر النسخة العربية' : 'نشر النسخة الفرنسية', l === 'ar' ? 'Publier la version arabe' : 'Publier la version française'))}</label></div>`;
   };
 
+  // main action of the form: publishing is one click; people without the right to publish send the article for review
+  const stNow = art ? art.status : 'draft';
+  const mainBtn = stNow === 'published' ? { intent: 'save', ar: 'تحديث', fr: 'Mettre à jour' }
+    : req.can('articles.publish') ? { intent: 'publish', ar: 'نشر', fr: 'Publier' }
+    : req.can('articles.submit') ? { intent: 'submit', ar: 'إرسال للمراجعة', fr: 'Envoyer pour relecture' }
+    : { intent: 'save', ar: 'حفظ', fr: 'Enregistrer' };
+  const buttons = editable
+    ? `<div class="formbar"><button class="btn big" name="intent" value="${mainBtn.intent}">${esc(L(mainBtn.ar, mainBtn.fr))}</button>${mainBtn.intent !== 'save' ? `<button class="btn gh" name="intent" value="save">${esc(L('حفظ كمسودة', 'Enregistrer le brouillon'))}</button>` : ''}</div>` : '';
   const form = `<form method="post" class="f" data-editor action="${isNew ? '/admin/articles' : `/admin/articles/${art.id}/save`}">${K.csrfField(c)}
 <div class="box" data-tabs><div class="tabs" role="tablist"><button type="button" class="on">العربية</button><button type="button">Français</button></div>${(await pane('ar', true))}${(await pane('fr', false))}</div>
 <div class="box"><h3>${esc(L('الإعدادات', 'Paramètres'))}</h3><div class="row2">
@@ -117,7 +125,7 @@ ${editable ? `<label class="btn gh" style="cursor:pointer">+ ${esc(L('رفع ص�
 ${art ? `<p class="meta-line">${esc(COVER_NOTE[art.cover_kind] || COVER_NOTE.none)}</p>` : ''}
 </div>
 <label class="chk"><input type="checkbox" name="comments_enabled" value="1" ${(values ? values.comments_enabled === '1' : art ? art.comments_enabled : true) ? 'checked' : ''} ${dis}> ${esc(L('السماح بالتعليقات', 'Autoriser les commentaires'))}</label></div>
-${editable ? `<button class="btn">${esc(L('حفظ', 'Enregistrer'))}</button>` : ''}</form>
+${buttons}</form>
 `;
 
   let side = '';
@@ -158,18 +166,46 @@ router.get('/new', guard('articles.create'), async (req, res) => (await formPage
 router.post('/', async (req, res, next) => {
   try {
     const id = (await A.save(req, null, normalize(req.body)));
-    res.redirect(`/admin/articles/${id}?m=saved`);
+    return await finish(req, res, id);
   } catch (e) {
     if (e instanceof A.Denied) return res.forbidden();
     if (e instanceof A.Invalid) return (await formPage(req, res, null, req.body, e.message));
     next(e);
   }
 });
+// after the article was saved: publish it / send it for review when that was the button pressed
+async function finish(req, res, id) {
+  const intent = req.body.intent;
+  try {
+    if (intent === 'publish' && req.can('articles.publish')) {
+      const a = await A.getRow(id);
+      const future = !!(a.publish_at && a.publish_at > nowSql() && req.can('articles.schedule'));
+      if (a.status === 'published') return res.redirect('/admin/articles?m=saved');
+      if (future) await A.schedule(req, id, a.publish_at); else await A.publish(req, id);
+      return res.redirect(`/admin/articles?m=${future ? 'scheduled' : 'published'}`);
+    }
+    if (intent === 'submit' && req.can('articles.submit')) { await A.submit(req, id); return res.redirect('/admin/articles?m=submitted'); }
+  } catch (e) {
+    // the article itself is saved: show why it could not go further, on its own page
+    if (e instanceof A.Invalid) return res.redirect(`/admin/articles/${id}?e=${e.message}`);
+    if (e instanceof A.Denied) return res.forbidden();
+    throw e;
+  }
+  return res.redirect(`/admin/articles/${id}?m=saved`);
+}
 const normalize = (b) => ({ ...b, enabled_ar: b.enabled_ar ? '1' : '0', enabled_fr: b.enabled_fr ? '1' : '0', comments_enabled: b.comments_enabled ? '1' : '0', publish_at: fromInput(b.publish_at) });
 
 router.get('/:id', async (req, res, next) => {
-  const art = (await A.getRow(parseInt(req.params.id, 10)));
-  if (!art) return next();
+  const id = parseInt(req.params.id, 10);
+  let art = (await A.getRow(id));
+  // a row that was written a moment ago can take a few instants to be visible on a hosted database: look again first
+  for (const wait of [250, 700, 1500]) { if (art || !id) break; await new Promise((r) => setTimeout(r, wait)); art = (await A.getRow(id)); }
+  if (!art) {
+    console.warn('[admin] article not found', JSON.stringify({ id, url: req.originalUrl.split('?')[0] }));
+    const c = K.ctxFor(req), { L } = c;
+    return res.status(404).send(K.shell(c, { title: L('المقال غير موجود', 'Article introuvable'), active: 'articles', back: '/admin/articles',
+      body: `<div class="box"><p>${esc(L('لم نجد هذا المقال. إن كنتَ قد نشرتَه للتو فقد يتأخر ظهوره بضع ثوانٍ، فحدّث الصفحة.', 'Cet article est introuvable. S’il vient d’être publié, il peut mettre quelques secondes à apparaître : actualisez la page.'))}</p><p><a class="btn" href="${esc(req.originalUrl)}">${esc(L('تحديث الصفحة', 'Actualiser'))}</a> <a class="btn gh" href="/admin/articles">${esc(L('قائمة المقالات', 'Liste des articles'))}</a></p></div>` }));
+  }
   if (!canView(req, art)) return res.forbidden();
   (await formPage(req, res, art, null, req.query.e && !K.ERR[req.query.e] ? 'invalid' : null));
 });
@@ -177,7 +213,7 @@ router.post('/:id/save', async (req, res, next) => {
   const id = parseInt(req.params.id, 10);
   try {
     (await A.save(req, id, normalize(req.body)));
-    res.redirect(`/admin/articles/${id}?m=saved`);
+    return await finish(req, res, id);
   } catch (e) {
     if (e instanceof A.Denied) return res.forbidden();
     if (e instanceof A.Invalid) return (await formPage(req, res, (await A.getRow(id)), req.body, e.message));

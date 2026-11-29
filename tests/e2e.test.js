@@ -563,3 +563,60 @@ test('the article form has no featured-image chooser: only an upload area; setti
   await settings.set({ default_cover: settings.DEFAULTS.default_cover });
   assert.equal((await db.prepare('SELECT cover_kind k FROM articles WHERE id=?').get(id)).k, 'none');
 });
+
+// ===================== one-click "Publish" button =====================
+test('form button: admins get "نشر" (publish) instead of "حفظ"; journalists get send-for-review; published articles get update', async () => {
+  const boss = new Client(); await boss.login('boss');
+  const f1 = (await boss.get('/admin/articles/new')).text_;
+  assert.match(f1, /<button class="btn big" name="intent" value="publish">نشر<\/button>/);
+  assert.ok(!/<button class="btn">\s*حفظ\s*<\/button>/.test(f1), 'no bare Save button');
+  const jo = new Client(); await jo.login('jo');
+  assert.match((await jo.get('/admin/articles/new')).text_, /name="intent" value="submit">إرسال للمراجعة</);
+  const id = (await db.prepare("SELECT id FROM articles WHERE status='published' ORDER BY id LIMIT 1").get()).id;
+  assert.match((await boss.get(`/admin/articles/${id}`)).text_, /name="intent" value="save">تحديث</);
+});
+
+test('pressing "نشر" saves and publishes in one step; the page after it is never a 404', async () => {
+  const boss = new Client(); await boss.login('boss');
+  const fd = { title_ar: 'نشر بضغطة واحدة', content_ar: '<p>نص</p>', enabled_ar: '1', category_id: '2', type: 'news', intent: 'publish' };
+  const r = await boss.p('/admin/articles', fd);
+  assert.equal(r.status, 302); assert.equal(r.headers.get('location'), '/admin/articles?m=published');
+  const art = await db.prepare("SELECT id, status FROM articles WHERE id=(SELECT article_id FROM article_translations WHERE title='نشر بضغطة واحدة')").get();
+  assert.equal(art.status, 'published');
+  assert.equal((await new Client().get(await pubPath(art.id, 'ar'))).status, 200);
+  const list = await boss.get('/admin/articles?m=published');
+  assert.equal(list.status, 200); assert.match(list.text_, /نشر بضغطة واحدة/); assert.match(list.text_, /class="flash"/);
+  // editing and pressing "تحديث" keeps it published
+  const up = await boss.p(`/admin/articles/${art.id}/save`, { ...fd, intent: 'save', title_ar: 'نشر بضغطة واحدة (محدّث)' });
+  assert.equal(up.headers.get('location'), `/admin/articles/${art.id}?m=saved`);
+  assert.equal((await db.prepare('SELECT status FROM articles WHERE id=?').get(art.id)).status, 'published');
+});
+
+test('"نشر" with a future date schedules; "حفظ كمسودة" stays a draft; journalist sends for review; empty content is refused', async () => {
+  const adm = new Client(); await adm.login('adm');
+  const future = new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 16);
+  const r1 = await adm.p('/admin/articles', { title_ar: 'مجدول بزر نشر', content_ar: '<p>x</p>', enabled_ar: '1', category_id: '1', intent: 'publish', publish_at: future });
+  assert.equal(r1.headers.get('location'), '/admin/articles?m=scheduled');
+  const r2 = await adm.p('/admin/articles', { title_ar: 'مسودة فقط', content_ar: '<p>x</p>', enabled_ar: '1', category_id: '1', intent: 'save' });
+  const d = idFrom(r2, /articles\/(\d+)\?m=saved/);
+  assert.equal((await db.prepare('SELECT status FROM articles WHERE id=?').get(d)).status, 'draft');
+  const jo = new Client(); await jo.login('jo');
+  const r3 = await jo.p('/admin/articles', { title_ar: 'من الصحفي للمراجعة', content_ar: '<p>x</p>', enabled_ar: '1', category_id: '1', intent: 'submit' });
+  assert.equal(r3.headers.get('location'), '/admin/articles?m=submitted');
+  assert.equal((await db.prepare("SELECT status FROM articles WHERE id=(SELECT article_id FROM article_translations WHERE title='من الصحفي للمراجعة')").get()).status, 'pending');
+  // a journalist pressing publish by hand is not allowed to: it only saves
+  const r4 = await jo.p('/admin/articles', { title_ar: 'محاولة نشر من صحفي', content_ar: '<p>x</p>', enabled_ar: '1', category_id: '1', intent: 'publish' });
+  assert.match(r4.headers.get('location'), /\/admin\/articles\/\d+\?m=saved/);
+  assert.equal((await db.prepare("SELECT status FROM articles WHERE id=(SELECT article_id FROM article_translations WHERE title='محاولة نشر من صحفي')").get()).status, 'draft');
+  // a title without any text cannot be published, but is kept as a draft with an explanation
+  const r5 = await adm.p('/admin/articles', { title_ar: 'بلا محتوى', content_ar: '', enabled_ar: '1', category_id: '1', intent: 'publish' });
+  assert.match(r5.headers.get('location'), /\/admin\/articles\/\d+\?e=no_content/);
+  assert.equal((await db.prepare("SELECT status FROM articles WHERE id=(SELECT article_id FROM article_translations WHERE title='بلا محتوى')").get()).status, 'draft');
+});
+
+test('opening a missing article id explains itself (and does not take long)', async () => {
+  const boss = new Client(); await boss.login('boss');
+  const t = Date.now();
+  const r = await boss.get('/admin/articles/999999');
+  assert.equal(r.status, 404); assert.match(r.text_, /لم نجد هذا المقال/); assert.ok(Date.now() - t < 4000);
+});
