@@ -66,7 +66,7 @@ ${ctx.adTop ? `<div class="w">${adSlot(ctx, ctx.adTop)}</div>` : ''}
 <div><h4>${esc(t('links'))}</h4>${ctx.cats.slice(0, 5).map((c) => `<a href="/${lang}/category/${encodeURIComponent(c.slug)}">${esc(c.name)}</a>`).join('')}</div>
 <div><h4>${esc(t('contact'))}</h4>${s.contact_email ? `<a href="mailto:${esc(s.contact_email)}">${esc(s.contact_email)}</a>` : ''}${s.phone ? `<a href="tel:${esc(s.phone.replace(/\s/g, ''))}">${esc(s.phone)}</a>` : ''}<h4 style="margin-top:12px">${esc(t('follow'))}</h4><div class="soc-list">${SOC.filter(([k]) => s['social_' + k]).map(([k, n]) => `<a href="${esc(s['social_' + k])}" target="_blank" rel="noopener nofollow me">${n}</a>`).join('')}</div></div>
 ${ctx.adFooter ? `<div style="grid-column:1/-1">${adSlot(ctx, ctx.adFooter)}</div>` : ''}
-<small>${esc(t('rights', { y: new Date().getUTCFullYear(), name: siteName }))}</small></div></footer>
+</div></footer>
 <script src="/js/site.js" defer></script>
 </body></html>`;
 }
