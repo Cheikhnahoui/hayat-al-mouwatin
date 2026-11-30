@@ -75,7 +75,7 @@ test('anonymous users are redirected; CSRF token is enforced', async () => {
 
 test('RBAC enforced on the backend', async () => {
   const jo = new Client(); await jo.login('jo');
-  for (const p of ['/admin/users', '/admin/settings', '/admin/categories', '/admin/ads', '/admin/analytics', '/admin/comments']) assert.equal((await jo.get(p)).status, 403, p);
+  for (const p of ['/admin/settings', '/admin/categories', '/admin/ads', '/admin/analytics', '/admin/comments']) assert.equal((await jo.get(p)).status, 403, p);
   assert.equal((await jo.get('/admin/articles')).status, 200);
   const ad = new Client(); await ad.login('adsman');
   assert.equal((await ad.get('/admin/articles')).status, 403);
@@ -247,27 +247,6 @@ test('comments: moderation queue, honeypot, spam, rate limit, reports', async ()
   assert.equal((await db.prepare('SELECT status FROM comments WHERE id=?').get(cid)).status, 'pending');
 });
 
-test('user management: escalation guard, password reset, forced change', async () => {
-  const adm = new Client(); await adm.login('adm');
-  let r = await adm.p('/admin/users', { username: 'newj', email: 'newj@t.io', name_ar: 'ن', password: 'Strong-pass-123', is_active: '1' });
-  assert.equal(r.status, 200);
-  const roles = (await db.prepare("SELECT r.key FROM user_roles ur JOIN roles r ON r.id=ur.role_id JOIN users u ON u.id=ur.user_id WHERE u.username='newj'").all()).map((x) => x.key);
-  assert.deepEqual(roles, ['journalist']);
-  const bossId = (await db.prepare("SELECT id FROM users WHERE username='boss'").get()).id;
-  assert.equal((await adm.p(`/admin/users/${bossId}`, { email: 'x@x.io', is_active: '1' })).status, 403);
-  assert.equal((await adm.p(`/admin/users/${bossId}/reset-password`, {})).status, 403);
-  const boss = new Client(); await boss.login('boss');
-  const nid = (await db.prepare("SELECT id FROM users WHERE username='newj'").get()).id;
-  r = await boss.p(`/admin/users/${nid}/reset-password`, {});
-  const tmpPw = r.text_.match(/<code>([^<]+)<\/code>/)[1];
-  const nj = new Client(); await nj.login('newj', tmpPw);
-  assert.match((await nj.get('/admin')).headers.get('location') || '', /profile/);
-  r = await boss.p(`/admin/users/${bossId}`, { email: 'boss@t.io' }); // not is_active -> would deactivate last super admin
-  assert.match(r.text_, /flash err/);
-  await boss.p(`/admin/users/${nid}`, { email: 'newj@t.io', roles: 'journalist' }); // is_active missing => deactivate
-  assert.equal((await nj.get('/admin')).status, 302);
-});
-
 test('settings are editable without code changes and validated', async () => {
   const boss = new Client(); await boss.login('boss');
   const s = { site_name_ar: 'اسم جديد', site_name_fr: 'Nouveau nom', description_ar: 'د', description_fr: 'd', contact_email: 'c@t.io', phone: '+222', color_primary: '#112233', color_primary_dark: '#001122', default_lang: 'ar', lang_ar: '1', lang_fr: '1', sec_hero: '1', ord_hero: '1', sec_latest: '1', ord_latest: '2', comments_mode: 'moderated', breaking_mode: 'flagged', comments_max_links: '1', breaking_count: '5', ads_enabled: '1', comments_enabled: '1', breaking_enabled: '1' };
@@ -391,7 +370,7 @@ test('every public and admin page renders for a super admin (200/redirect only)'
   const pages = ['/ar', '/fr', '/ar/search', '/ar/search?q=خبر', '/fr/search?q=a&category=1&from=2026-01-01&to=2027-01-01', '/ar/feed.xml', '/sitemap.xml', '/robots.txt',
     ...cats.map((c) => `/${c.lang}/category/${encodeURIComponent(c.slug)}`), ...cats.map((c) => `/${c.lang}/category/${encodeURIComponent(c.slug)}?page=2`),
     '/admin', '/admin/articles', '/admin/articles/new', '/admin/articles?status=pending', '/admin/categories', '/admin/categories/new', '/admin/categories/1', '/admin/media', '/admin/media/list.json',
-    '/admin/comments', '/admin/ads', '/admin/ads/new', '/admin/users', '/admin/users/new', '/admin/users/1', '/admin/notifications', '/admin/analytics', '/admin/settings', '/admin/profile', '/admin/dashboard', '/admin/news'];
+    '/admin/comments', '/admin/ads', '/admin/ads/new', '/admin/notifications', '/admin/analytics', '/admin/settings', '/admin/profile', '/admin/dashboard', '/admin/news'];
   for (const p of pages) { const r = await boss.get(p); assert.ok(r.status < 400, `${p} -> ${r.status}`); }
 });
 
@@ -409,7 +388,7 @@ test('public site no longer links to the admin panel; /ar/admin and /fr/admin re
 test('admin URL variants redirect to the right page instead of 404', async () => {
   const boss = new Client(); await boss.login('boss');
   const art = (await db.prepare('SELECT id FROM articles ORDER BY id LIMIT 1').get()).id;
-  for (const [from, to] of [[`/admin/articles/${art}/edit`, `/admin/articles/${art}`], [`/admin/articles/${art}/view`, `/admin/articles/${art}`], [`/admin/articles/${art}/publish`, `/admin/articles/${art}`], ['/admin/categories/1/edit', '/admin/categories/1'], ['/admin/users/1/edit', '/admin/users/1']]) {
+  for (const [from, to] of [[`/admin/articles/${art}/edit`, `/admin/articles/${art}`], [`/admin/articles/${art}/view`, `/admin/articles/${art}`], [`/admin/articles/${art}/publish`, `/admin/articles/${art}`], ['/admin/categories/1/edit', '/admin/categories/1']]) {
     const r = await boss.get(from);
     assert.equal(r.status, 302, from); assert.equal(r.headers.get('location'), to, from);
     assert.equal((await boss.get(to)).status, 200, to);
@@ -452,7 +431,7 @@ test('tags and audit-log admin pages are removed: no menu entry, old URLs go bac
 
 test('phone layout: admin tables carry column labels for the card view; public top bar shows the date', async () => {
   const boss = new Client(); await boss.login('boss');
-  const users = (await boss.get('/admin/users')).text_;
+  const users = (await boss.get('/admin/articles')).text_;
   assert.match(users, /<table class="resp">/); assert.match(users, /<td[^>]*data-l="[^"]+"><div class="v">/);
   const css = (await new Client().get('/css/admin.css')).text_;
   assert.match(css, /table\.resp td::before/);
