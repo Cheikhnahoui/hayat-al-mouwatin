@@ -12,7 +12,7 @@ const DEFAULTS = {
   color_primary_dark: '#6a0d18',
   contact_email: '',
   phone: '',
-  social_facebook: '', social_x: '', social_youtube: '', social_instagram: '', social_whatsapp: '',
+  social_facebook: '', social_x: '', social_youtube: '', social_instagram: '', social_whatsapp: '', social_tiktok: '',
   default_lang: 'ar',
   available_langs: 'ar,fr',
   home_sections: 'hero,latest,popular,trending,categories,interviews,investigations,opinions,videos',

@@ -5,7 +5,7 @@ const { esc, fmtDate } = require('../../lib/util');
 const { abs } = require('../../lib/urls');
 const { adSlot } = require('./components');
 
-const SOC = [['facebook', 'Facebook'], ['x', 'X'], ['youtube', 'YouTube'], ['instagram', 'Instagram'], ['whatsapp', 'WhatsApp']];
+const SOC = [['facebook', 'Facebook'], ['x', 'X'], ['youtube', 'YouTube'], ['instagram', 'Instagram'], ['whatsapp', 'WhatsApp'], ['tiktok', 'TikTok']];
 const safeColor = (c, d) => (/^#[0-9a-fA-F]{6}$/.test(c) ? c : d);
 
 /**
