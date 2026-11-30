@@ -27,7 +27,7 @@ function layout(ctx, page) {
   const switchHref = page.switchTo || alts[other] || `/${other}`;
   const social = SOC.filter(([k]) => s['social_' + k]).map(([k, n]) => `<a class="soc" href="${esc(s['social_' + k])}" target="_blank" rel="noopener nofollow me">${n}</a>`);
 
-  const nav = [`<a href="/${lang}" class="${page.nav === 'home' ? 'on' : ''}">${esc(t('home'))}</a>`]
+  const nav = [`<a href="/${lang}" class="${page.nav === 'home' ? 'on' : ''}">${esc(t('home'))}</a>`, `<a href="/${lang}#videos">${esc(t('videos'))}</a>`]
     .concat(ctx.cats.map((c) => `<a href="/${lang}/category/${encodeURIComponent(c.slug)}" class="${page.nav === c.slug ? 'on' : ''}">${esc(c.name)}</a>`)).join('');
   const brk = ctx.breaking.length
     ? `<div class="brk" role="region" aria-label="${esc(t('breaking'))}"><div class="w"><em>${esc(t('breaking'))}</em><div class="t"><span>${ctx.breaking.map((a) => `<a href="/${lang}/article/${a.id}-${encodeURIComponent(a.slug)}">${esc(a.title)}</a>`).join('   ◆   ')}</span></div></div></div>` : '';
@@ -49,6 +49,7 @@ ${page.extraHead || ''}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/site.css?v=1">
+<link rel="stylesheet" href="/css/theme.css?v=1">
 <style>:root{--red:${safeColor(s.color_primary, '#8b1220')};--red2:${safeColor(s.color_primary_dark, '#6a0d18')}}</style>
 ${page.jsonld ? `<script type="application/ld+json">${JSON.stringify(page.jsonld).replace(/</g, '\\u003c')}</script>` : ''}
 </head><body>

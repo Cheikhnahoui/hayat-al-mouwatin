@@ -50,7 +50,7 @@ async function home(ctx, ads) {
     },
     videos: async () => {
       const l = (await content.list(lang, { where: "a.type = 'video'", limit: 3 }));
-      return l.length ? `<div class="w"><section class="sec">${C.sectionHead(t('videos'))}<div class="vids">${l.map((a) => C.card(ctx, a)).join('')}</div></section></div>` : '';
+      return l.length ? `<div class="w"><section class="sec" id="videos">${C.sectionHead(t('videos'))}<div class="vids">${l.map((a) => C.card(ctx, a)).join('')}</div></section></div>` : '';
     },
   };
   const parts = [];
