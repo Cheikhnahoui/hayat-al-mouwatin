@@ -26,7 +26,6 @@ const NAV = [
   ['media', '/admin/media', '▣', ['الوسائط', 'Médias'], ['media.upload', 'media.manage']],
   ['comments', '/admin/comments', '✉', ['التعليقات', 'Commentaires'], ['comments.moderate']],
   ['ads', '/admin/ads', '◎', ['الإعلانات', 'Publicités'], ['ads.manage', 'ads.stats']],
-  ['users', '/admin/users', '☻', ['المستخدمون', 'Utilisateurs'], ['users.view', 'users.manage', 'journalists.manage']],
   ['analytics', '/admin/analytics', '↗', ['الإحصاءات', 'Statistiques'], ['analytics.view']],
   ['settings', '/admin/settings', '⚙', ['الإعدادات', 'Paramètres'], ['settings.manage']],
 ];
