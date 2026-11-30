@@ -27,7 +27,7 @@ function layout(ctx, page) {
   const switchHref = page.switchTo || alts[other] || `/${other}`;
   const social = SOC.filter(([k]) => s['social_' + k]).map(([k, n]) => `<a class="soc" href="${esc(s['social_' + k])}" target="_blank" rel="noopener nofollow me">${n}</a>`);
 
-  const nav = [`<a href="/${lang}" class="${page.nav === 'home' ? 'on' : ''}">${esc(t('home'))}</a>`, `<a href="/${lang}#videos">${esc(t('videos'))}</a>`]
+  const nav = [`<a href="/${lang}" class="${page.nav === 'home' ? 'on' : ''}">${esc(t('home'))}</a>`]
     .concat(ctx.cats.map((c) => `<a href="/${lang}/category/${encodeURIComponent(c.slug)}" class="${page.nav === c.slug ? 'on' : ''}">${esc(c.name)}</a>`)).join('');
   const brk = ctx.breaking.length
     ? `<div class="brk" role="region" aria-label="${esc(t('breaking'))}"><div class="w"><em>${esc(t('breaking'))}</em><div class="t"><span>${ctx.breaking.map((a) => `<a href="/${lang}/article/${a.id}-${encodeURIComponent(a.slug)}">${esc(a.title)}</a>`).join('   ◆   ')}</span></div></div></div>` : '';
@@ -63,7 +63,7 @@ ${brk}
 ${ctx.adTop ? `<div class="w">${adSlot(ctx, ctx.adTop)}</div>` : ''}
 <main id="main">${page.body}</main>
 <footer><div class="w"><div><img class="mk" alt="" src="${esc(s.logo)}" width="64" height="64" style="margin-bottom:8px"><h4>${esc(siteName)}</h4><p>${esc(lang === 'ar' ? s.description_ar : s.description_fr)}</p></div>
-<div><h4>${esc(t('links'))}</h4>${ctx.cats.slice(0, 5).map((c) => `<a href="/${lang}/category/${encodeURIComponent(c.slug)}">${esc(c.name)}</a>`).join('')}</div>
+<div><h4>${esc(t('links'))}</h4><a href="/${lang}">${esc(t('home'))}</a>${ctx.cats.map((c) => `<a href="/${lang}/category/${encodeURIComponent(c.slug)}">${esc(c.name)}</a>`).join('')}</div>
 <div><h4>${esc(t('contact'))}</h4>${s.contact_email ? `<a href="mailto:${esc(s.contact_email)}">${esc(s.contact_email)}</a>` : ''}${s.phone ? `<a href="tel:${esc(s.phone.replace(/\s/g, ''))}">${esc(s.phone)}</a>` : ''}<h4 style="margin-top:12px">${esc(t('follow'))}</h4><div class="soc-list">${SOC.filter(([k]) => s['social_' + k]).map(([k, n]) => `<a href="${esc(s['social_' + k])}" target="_blank" rel="noopener nofollow me">${n}</a>`).join('')}</div></div>
 ${ctx.adFooter ? `<div style="grid-column:1/-1">${adSlot(ctx, ctx.adFooter)}</div>` : ''}
 </div></footer>
