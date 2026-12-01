@@ -135,7 +135,7 @@ L.get('/article/:slugid', async (req, res, next) => {
     image: [abs(img || settings.get('seo_default_image') || '/img/logo.png')],
     datePublished: a.published_at.replace(' ', 'T') + 'Z', dateModified: (a.updated_at || a.published_at).replace(' ', 'T') + 'Z',
     articleSection: a.cat_name, keywords: tags.map((x) => x.name).join(', ') || undefined,
-    author: a.author ? [{ '@type': 'Person', name: a.author, ...(a.author_id ? { url: abs(authorPath(lang, a.author_id)) } : {}) }] : [{ '@type': 'Organization', name: siteName }],
+    author: [{ '@type': 'Organization', name: siteName }],
     publisher: { '@type': 'Organization', name: siteName, logo: { '@type': 'ImageObject', url: abs(settings.get('logo')) } },
   };
   res.page({
