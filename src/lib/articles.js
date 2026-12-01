@@ -117,6 +117,8 @@ async function save(req, id, f) {
     if ((await db.prepare('SELECT 1 FROM users WHERE id = ? AND is_active = 1').get(wanted))) authorId = wanted;
   }
   const commentsEnabled = f.comments_enabled === '1' ? 1 : 0;
+  let breaking = existing ? existing.is_breaking : 0; // shown in the live news ticker (once published)
+  if ('is_breaking' in f) breaking = f.is_breaking === '1' ? 1 : 0;
   let publishAt = existing ? existing.publish_at : null;
   if ('publish_at' in f && (req.can('articles.schedule') || req.can('articles.publish'))) {
     publishAt = f.publish_at ? f.publish_at : null;
@@ -131,6 +133,7 @@ async function save(req, id, f) {
       (await db.prepare(`UPDATE articles SET author_id=?, category_id=?, type=?, image_id=?, attach_image_id=?, video_id=?, cover_kind=?, video_url=?, author_label=?, comments_enabled=?, publish_at=?, updated_at=datetime('now') WHERE id=?`)
         .run(authorId, cat, type, cover.imageId, attachId, videoId, cover.kind, videoUrl, label, commentsEnabled, publishAt, aid));
     }
+    (await db.prepare('UPDATE articles SET is_breaking = ? WHERE id = ?').run(breaking, aid));
     const have = new Set(trs.map((t) => t.lang));
     for (const t of trs) {
       (await db.prepare(`INSERT INTO article_translations (article_id, lang, title, slug, summary, content, seo_title, seo_description, is_enabled)

@@ -78,7 +78,7 @@ router.use('/:lang', async (req, res, next) => {
   };
   // pick banner ads only for pages that show them
   ctx.adTop = req.path === '/' ? (await ads.pick('home_top', { isBot: isBot(req) })) : null;
-  ctx.adFooter = req.method === 'GET' && req.path !== '/feed.xml' ? (await ads.pick('footer', { isBot: isBot(req) })) : null; // no impressions for POSTs / RSS
+  ctx.adFooter = req.method === 'GET' && !['/feed.xml', '/ticker.json'].includes(req.path) ? (await ads.pick('footer', { isBot: isBot(req) })) : null; // no impressions for POSTs / RSS
   req.ctx = ctx;
   res.cookie('hm_lang', lang, { maxAge: 365 * 864e5, sameSite: 'lax', secure: config.isProd, path: '/' });
   res.page = (page, status = 200) => res.status(status).type('html').send(layout(ctx, page));
@@ -224,6 +224,12 @@ L.get('/feed.xml', async (req, res) => {
   const items = (await content.list(lang, { limit: 30 }));
   const name = lang === 'ar' ? settings.get('site_name_ar') : settings.get('site_name_fr');
   res.type('application/rss+xml').send(`<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${esc(name)}</title><link>${esc(abs('/' + lang))}</link><description>${esc(lang === 'ar' ? settings.get('description_ar') : settings.get('description_fr'))}</description><language>${lang}</language>${items.map((a) => `<item><title>${esc(a.title)}</title><link>${esc(abs(articlePath(lang, a)))}</link><guid>${esc(abs(articlePath(lang, a)))}</guid><pubDate>${new Date(a.published_at.replace(' ', 'T') + 'Z').toUTCString()}</pubDate><description>${esc(a.summary)}</description></item>`).join('')}</channel></rss>`);
+});
+
+// live ticker: the current headlines as JSON (polled by the browser every minute)
+L.get('/ticker.json', (req, res) => {
+  const { lang } = req.ctx;
+  res.set('Cache-Control', 'public, max-age=15').json(req.ctx.breaking.map((a) => ({ title: a.title, url: articlePath(lang, a) })));
 });
 
 // 404 inside a language

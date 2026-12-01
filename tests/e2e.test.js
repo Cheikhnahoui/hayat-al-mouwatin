@@ -626,3 +626,19 @@ test('behaves correctly when the platform replaces res.redirect with a 307 helpe
     assert.equal((await boss.req('/admin/logout', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ _csrf: boss.csrf }).toString() })).status, 302);
   } finally { base = saved; srv.close(); }
 });
+
+test('news ticker: only flagged published articles appear; ticker.json is live and drops unpublished ones', async () => {
+  const boss = new Client(); await boss.login('boss');
+  const flagged = await newPublished(boss, { title_ar: 'عنوان في الشريط المتحرك', is_breaking: '1' });
+  const plain = await newPublished(boss, { title_ar: 'خبر ليس في الشريط' });
+  assert.equal((await db.prepare('SELECT is_breaking b FROM articles WHERE id=?').get(flagged)).b, 1);
+  assert.equal((await db.prepare('SELECT is_breaking b FROM articles WHERE id=?').get(plain)).b, 0);
+  const list = async () => JSON.parse((await new Client().get('/ar/ticker.json')).text_);
+  const j = await list();
+  assert.ok(j.some((x) => x.title === 'عنوان في الشريط المتحرك' && x.url.startsWith('/ar/article/' + flagged + '-')));
+  assert.ok(!j.some((x) => x.title === 'خبر ليس في الشريط'));
+  const home = (await new Client().get('/ar')).text_;
+  assert.match(home, /class="tk"/); assert.match(home, /data-ticker="\/ar\/ticker\.json"/);
+  await boss.p(`/admin/articles/${flagged}/unpublish`, {});
+  assert.ok(!(await list()).some((x) => x.title === 'عنوان في الشريط المتحرك'));
+});
