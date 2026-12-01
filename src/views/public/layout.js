@@ -29,8 +29,8 @@ function layout(ctx, page) {
 
   const nav = [`<a href="/${lang}" class="${page.nav === 'home' ? 'on' : ''}">${esc(t('home'))}</a>`]
     .concat(ctx.cats.map((c) => `<a href="/${lang}/category/${encodeURIComponent(c.slug)}" class="${page.nav === c.slug ? 'on' : ''}">${esc(c.name)}</a>`)).join('');
-  const brk = ctx.breaking.length
-    ? `<div class="brk" role="region" aria-label="${esc(t('breaking'))}"><div class="w"><em>${esc(t('breaking'))}</em><div class="t"><span>${ctx.breaking.map((a) => `<a href="/${lang}/article/${a.id}-${encodeURIComponent(a.slug)}">${esc(a.title)}</a>`).join('   ◆   ')}</span></div></div></div>` : '';
+  const tkChars = ctx.breaking.reduce((n, a) => n + a.title.length, 0);
+  const brk = `<div class="brk" role="region" aria-label="${esc(t('breaking'))}" data-ticker="/${lang}/ticker.json"${ctx.breaking.length ? '' : ' hidden'}><div class="w"><em>${esc(t('breaking'))}</em><div class="t"><span class="tk" style="--dur:${Math.max(20, Math.round(tkChars * 0.3))}s">${ctx.breaking.map((a) => `<a href="/${lang}/article/${a.id}-${encodeURIComponent(a.slug)}">${esc(a.title)}</a>`).join('<i class="sep" aria-hidden="true"></i>')}</span></div></div></div>`;
 
   return `<!DOCTYPE html>
 <html lang="${lang}" dir="${t('dir')}"><head><meta charset="utf-8">

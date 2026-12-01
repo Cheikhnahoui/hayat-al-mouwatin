@@ -124,6 +124,7 @@ ${req.can('articles.schedule') || req.can('articles.publish') ? `<label>${esc(L(
 ${editable ? `<label class="btn gh" style="cursor:pointer">+ ${esc(L('رفع صورة أو فيديو', 'Importer une image ou une vidéo'))}<input type="file" accept="image/*,video/*" hidden multiple data-media-file></label> <span class="meta-line" data-media-status role="status"></span>` : ''}
 ${art ? `<p class="meta-line">${esc(COVER_NOTE[art.cover_kind] || COVER_NOTE.none)}</p>` : ''}
 </div>
+<label class="chk"><input type="checkbox" name="is_breaking" value="1" ${(values ? values.is_breaking === '1' : art ? art.is_breaking : false) ? 'checked' : ''} ${dis}> ${esc(L('إظهار في شريط الأخبار المتحرك', 'Afficher dans le bandeau défilant'))}</label>
 <label class="chk"><input type="checkbox" name="comments_enabled" value="1" ${(values ? values.comments_enabled === '1' : art ? art.comments_enabled : true) ? 'checked' : ''} ${dis}> ${esc(L('السماح بالتعليقات', 'Autoriser les commentaires'))}</label></div>
 ${buttons}</form>
 `;
@@ -193,7 +194,7 @@ async function finish(req, res, id) {
   }
   return res.redirect(`/admin/articles/${id}?m=saved`);
 }
-const normalize = (b) => ({ ...b, enabled_ar: b.enabled_ar ? '1' : '0', enabled_fr: b.enabled_fr ? '1' : '0', comments_enabled: b.comments_enabled ? '1' : '0', publish_at: fromInput(b.publish_at) });
+const normalize = (b) => ({ ...b, enabled_ar: b.enabled_ar ? '1' : '0', enabled_fr: b.enabled_fr ? '1' : '0', comments_enabled: b.comments_enabled ? '1' : '0', is_breaking: b.is_breaking ? '1' : '0', publish_at: fromInput(b.publish_at) });
 
 router.get('/:id', async (req, res, next) => {
   const id = parseInt(req.params.id, 10);
