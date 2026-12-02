@@ -76,7 +76,7 @@ async function formPage(req, res, art, values, errKey) {
   const vidRow = vidId ? (await db.prepare('SELECT * FROM media WHERE id = ?').get(vidId)) : null;
   const COVER_NOTE = { image: L('الواجهة الحالية: الصورة المرفوعة', 'Une actuelle : image importée'), content: L('الواجهة الحالية: أول صورة في نص المقال', 'Une actuelle : première image du texte'), video: L('الواجهة الحالية: غلاف الفيديو', 'Une actuelle : miniature de la vidéo'), none: L('الواجهة الحالية: الواجهة الافتراضية للموقع', 'Une actuelle : visuel par défaut du site') };
   const tagNames = async (l) => (art ? (await db.prepare('SELECT tt.name FROM article_tags at JOIN tag_translations tt ON tt.tag_id = at.tag_id AND tt.lang = ? WHERE at.article_id = ?').all(l, art.id)).map((r) => r.name).join(', ') : '');
-  const authors = req.can('articles.edit_any') ? (await db.prepare(`SELECT id, name_ar, name_fr, username FROM users WHERE is_active = 1 ORDER BY name_ar`).all()) : [];
+  const authors = []; // the author field was removed from the form (the author is the logged-in user)
   const editable = isNew || A.canEdit(req, art);
   const dis = editable ? '' : 'disabled';
 
@@ -111,7 +111,6 @@ ${editable ? `<div class="ed-tb" aria-label="editor"><button type="button" data-
 <label style="display:none">${esc(L('النوع', 'Type'))}<select name="type" ${dis}>${A.TYPES.map((x) => `<option value="${x}" ${v('type', art?.type || 'news') === x ? 'selected' : ''}>${esc({ news: L('خبر', 'Actualité'), opinion: L('رأي/تحليل', 'Opinion/analyse'), interview: L('حوار', 'Interview'), investigation: L('تحقيق', 'Enquête'), video: L('فيديو', 'Vidéo') }[x])}</option>`).join('')}</select></label>
 <label>${esc(L('رابط فيديو (يوتيوب/فيميو)', 'Lien vidéo (YouTube/Vimeo)'))}<input name="video_url" value="${esc(v('video_url', art?.video_url || ''))}" ${dis} placeholder="https://"></label>
 <label>${esc(L('توقيع الكاتب (اختياري)', 'Signature (facultatif)'))}<input name="author_label" value="${esc(v('author_label', art?.author_label || ''))}" maxlength="120" ${dis}></label>
-${authors.length ? `<label>${esc(L('الكاتب', 'Auteur'))}<select name="author_id">${authors.map((u) => `<option value="${u.id}" ${(+v('author_id', art?.author_id || req.user.id)) === u.id ? 'selected' : ''}>${esc((lang === 'ar' ? u.name_ar : u.name_fr) || u.username)}</option>`).join('')}</select></label>` : ''}
 ${req.can('articles.schedule') || req.can('articles.publish') ? `<label>${esc(L('تاريخ النشر المجدول (UTC)', 'Publication programmée (UTC)'))}<input type="datetime-local" name="publish_at" value="${esc(v('publish_at', toInput(art?.publish_at)))}"></label>` : ''}</div>
 <div class="mediabox" data-media-area data-max-image="${config.maxImageBytes / 1048576}" data-max-video="${config.maxVideoBytes / 1048576}">
 <h3>${esc(L('الصورة أو الفيديو', 'Image ou vidéo'))}</h3>
