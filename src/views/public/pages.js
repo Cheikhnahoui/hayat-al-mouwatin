@@ -89,7 +89,7 @@ async function article(ctx, a, { tags, related, latest, ads, commentsList, flash
 <span class="tag"><a href="${categoryPath(lang, a.cat_slug)}">${esc(a.cat_name)}</a></span>${C.typeTag(ctx, a)}
 <h1>${esc(a.title)}</h1>
 ${a.summary ? `<p class="lead">${esc(a.summary)}</p>` : ''}
-<div class="meta">${a.author ? `${esc(t('by'))} ${auth ? `<a href="${authorPath(lang, auth.id)}">${esc(a.author)}</a>` : esc(a.author)} · ` : ''}<time datetime="${esc(a.published_at)}Z">${fmtDate(a.published_at, lang, true)}</time> · ${num(a.view_count, lang)} ${esc(t('views'))} · ${content.readingMinutes(a.content)} ${esc(t('min_read'))}</div>
+<div class="meta">${a.author ? `${esc(t('by'))} ${auth ? `<a href="${authorPath(lang, auth.id)}">${esc(a.author)}</a>` : esc(a.author)} · ` : ''}<time datetime="${esc(a.published_at)}Z">${fmtDate(a.published_at, lang, true)}</time> · ${content.readingMinutes(a.content)} ${esc(t('min_read'))}</div>
 ${imageLeads ? `<figure style="margin:0">${C.pic(a, { eager: true, size: 'large', sizes: '(max-width:860px) 100vw, 820px' }).replace(/class="im( hv)?"/, 'class="im" style="aspect-ratio:16/9;border-radius:6px;margin-block:16px"')}${cap ? `<figcaption>${esc(cap)}</figcaption>` : ''}</figure>` : videoHtml}
 <div class="body">${imageLeads ? videoHtml : ''}${injectInlineAd(a.content, C.adSlot(ctx, ads.inline))}</div>
 ${tags.length ? `<div class="chips" aria-label="${esc(t('tags'))}">${tags.map((x) => `<a href="${tagPath(lang, x.slug)}">#${esc(x.name)}</a>`).join('')}</div>` : ''}
