@@ -46,7 +46,7 @@ async function home(ctx, ads) {
     investigations: async () => (await typeSection(ctx, 'investigation', t('investigations'))),
     opinions: async () => {
       const l = (await content.list(lang, { where: "a.type = 'opinion'", limit: 6 }));
-      return l.length ? `<div class="w"><section class="sec">${C.sectionHead(t('opinions'))}<div class="op">${l.map((a) => `<a href="${articlePath(lang, a)}"><h3>${esc(a.title)}</h3><span class="meta">${esc(a.author)} · ${fmtDate(a.published_at, lang)}</span></a>`).join('')}</div></section></div>` : '';
+      return l.length ? `<div class="w"><section class="sec">${C.sectionHead(t('opinions'))}<div class="op">${l.map((a) => `<a href="${articlePath(lang, a)}"><h3>${esc(a.title)}</h3><span class="meta">${fmtDate(a.published_at, lang)}</span></a>`).join('')}</div></section></div>` : '';
     },
     videos: async () => {
       const l = (await content.list(lang, { where: "a.type = 'video'", limit: 3 }));
@@ -83,13 +83,13 @@ async function article(ctx, a, { tags, related, latest, ads, commentsList, flash
     : embed ? `<div class="vid"><iframe src="${esc(embed)}" title="${esc(a.title)}" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>` : '';
   const imageLeads = a.cover_kind === 'image' || a.cover_kind === 'content' || !videoHtml;
   const cap = (lang === 'ar' ? a.caption_ar : a.caption_fr);
-  const auth = (await content.author(a.author_id));
+  const auth = null; // the author is not shown to visitors
   const showComments = settings.bool('comments_enabled') && a.comments_enabled;
   return `<div class="w"><article class="art">
 <span class="tag"><a href="${categoryPath(lang, a.cat_slug)}">${esc(a.cat_name)}</a></span>${C.typeTag(ctx, a)}
 <h1>${esc(a.title)}</h1>
 ${a.summary ? `<p class="lead">${esc(a.summary)}</p>` : ''}
-<div class="meta">${a.author ? `${esc(t('by'))} ${auth ? `<a href="${authorPath(lang, auth.id)}">${esc(a.author)}</a>` : esc(a.author)} · ` : ''}<time datetime="${esc(a.published_at)}Z">${fmtDate(a.published_at, lang, true)}</time> · ${content.readingMinutes(a.content)} ${esc(t('min_read'))}</div>
+<div class="meta"><time datetime="${esc(a.published_at)}Z">${fmtDate(a.published_at, lang, true)}</time> · ${content.readingMinutes(a.content)} ${esc(t('min_read'))}</div>
 ${imageLeads ? `<figure style="margin:0">${C.pic(a, { eager: true, size: 'large', sizes: '(max-width:860px) 100vw, 820px' }).replace(/class="im( hv)?"/, 'class="im" style="aspect-ratio:16/9;border-radius:6px;margin-block:16px"')}${cap ? `<figcaption>${esc(cap)}</figcaption>` : ''}</figure>` : videoHtml}
 <div class="body">${imageLeads ? videoHtml : ''}${injectInlineAd(a.content, C.adSlot(ctx, ads.inline))}</div>
 ${tags.length ? `<div class="chips" aria-label="${esc(t('tags'))}">${tags.map((x) => `<a href="${tagPath(lang, x.slug)}">#${esc(x.name)}</a>`).join('')}</div>` : ''}
@@ -99,7 +99,6 @@ ${tags.length ? `<div class="chips" aria-label="${esc(t('tags'))}">${tags.map((x
 <a class="btn gh" target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?url=${u}&text=${ti}">${esc(t('x'))}</a>
 <a class="btn gh" target="_blank" rel="noopener" href="https://t.me/share/url?url=${u}&text=${ti}">${esc(t('telegram'))}</a>
 <a class="btn gh" href="${esc(url)}" data-copy="${esc(url)}" data-done="${esc(t('copied'))}">${esc(t('copy_link'))}</a></div>
-${auth ? `<div class="auth-box"><div class="avatar">${auth.avatar ? `<img src="/uploads/${esc(auth.avatar)}" alt="">` : esc((lang === 'ar' ? auth.name_ar : auth.name_fr || auth.name_ar).slice(0, 1))}</div><div><b><a href="${authorPath(lang, auth.id)}">${esc(lang === 'ar' ? auth.name_ar || auth.name_fr : auth.name_fr || auth.name_ar)}</a></b><div class="meta">${esc(t('articles_by'))} →</div></div></div>` : ''}
 ${C.adSlot(ctx, ads.below)}
 ${showComments ? commentsBlock(ctx, a, commentsList, flash, formToken) : (a.comments_enabled ? '' : `<p class="meta">${esc(t('comments_closed'))}</p>`)}
 ${related.length ? `<div class="sh"><h2>${esc(t('related'))}</h2></div><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${related.map((x) => C.card(ctx, x)).join('')}</div>` : ''}
