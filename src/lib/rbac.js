@@ -29,24 +29,24 @@ const PERMISSIONS = {
 const ALL = Object.keys(PERMISSIONS);
 
 const ROLES = {
-  super_admin: { ar: 'مدير عام', fr: 'Super administrateur', perms: ALL },
+  super_admin: { ar: 'مدير عام', perms: ALL },
   admin: {
-    ar: 'مدير', fr: 'Administrateur',
+    ar: 'مدير',
     perms: ['articles.create', 'articles.edit_own', 'articles.edit_any', 'articles.submit', 'articles.review', 'articles.publish', 'articles.schedule',
       'articles.feature', 'articles.archive', 'articles.delete', 'categories.manage', 'tags.manage', 'media.upload', 'media.manage',
       'comments.moderate', 'journalists.manage', 'users.view', 'analytics.view'],
   },
   editor: {
-    ar: 'محرر', fr: 'Rédacteur en chef',
+    ar: 'محرر',
     perms: ['articles.create', 'articles.edit_own', 'articles.edit_any', 'articles.submit', 'articles.review', 'articles.publish', 'articles.schedule',
       'articles.feature', 'articles.archive', 'tags.manage', 'media.upload'],
   },
   journalist: {
-    ar: 'صحفي', fr: 'Journaliste',
+    ar: 'صحفي',
     perms: ['articles.create', 'articles.edit_own', 'articles.submit', 'media.upload'],
   },
   ad_manager: {
-    ar: 'مسؤول الإعلانات', fr: 'Responsable publicité',
+    ar: 'مسؤول الإعلانات',
     perms: ['ads.manage', 'ads.stats', 'media.upload'],
   },
 };

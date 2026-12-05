@@ -31,7 +31,7 @@ const NAV = [
 ];
 
 function ctxFor(req) {
-  const lang = req.user ? req.user.ui_lang : (req.cookies_lang || 'ar');
+  const lang = 'ar'; // Arabic-only
   const L = (ar, fr) => (lang === 'ar' ? ar : fr);
   return { lang, L, req, csrf: req.csrf || '', can: req.can, user: req.user };
 }
@@ -56,7 +56,6 @@ function shell(c, { title, active, body, back }) {
 <header class="ahd"><button class="menu-btn" type="button" data-asb aria-label="menu">☰</button><a class="logo" href="/admin"><img class="mk" src="${esc(s.logo)}" alt="" width="36" height="36"><b>${esc(L(s.site_name_ar, s.site_name_fr))}</b></a>
 <span class="sp"></span>
 <a class="notif" href="/admin/notifications" aria-label="${esc(L('الإشعارات', 'Notifications'))}">🔔${unread ? `<i>${unread}</i>` : ''}</a>
-<a class="langsw" href="/admin/lang/${lang === 'ar' ? 'fr' : 'ar'}">${lang === 'ar' ? 'Français' : 'العربية'}</a>
 <a href="/admin/profile" class="me">${esc(lang === 'ar' ? user.name_ar || user.username : user.name_fr || user.username)}</a>
 <form method="post" action="/admin/logout" class="inline">${csrfField(c)}<button class="btn gh sm">${esc(L('خروج', 'Quitter'))}</button></form></header>
 <div class="alay"><aside id="asb">${nav}<a href="/${lang}" target="_blank" rel="noopener" class="site"><span class="ic">↗</span>${esc(L('عرض الموقع', 'Voir le site'))}</a></aside>

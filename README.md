@@ -1,8 +1,10 @@
 # حياة المواطن · Hayat Al Mouwatin
 
-Bilingual (Arabic RTL / French LTR) Mauritanian news platform with a full CMS, editorial workflow, role-based administration, media library, advertising, comments, notifications and SEO.
+Arabic-only (RTL) Mauritanian news platform with a full CMS, editorial workflow, role-based administration, media library, advertising, comments, a live news ticker, notifications and SEO.
 
-The original single-file prototype is preserved in [`legacy/prototype.html`](legacy/prototype.html). Its design (burgundy / white palette, Cairo font, editorial layout) is carried over in `public/css/site.css`.
+The original single-file prototype is preserved in [`legacy/prototype.html`](legacy/prototype.html). Its design (burgundy / white palette, Cairo font, editorial layout) is carried over in `public/css/site.css`, with the redesign in `theme.css` and Arabic typography tweaks in `arabic.css`.
+
+> **History:** the site used to be bilingual (Arabic / French). It is now Arabic only; the French interface and the French fields were removed from the code, but **no data is deleted** (see [Upgrading an existing database](#upgrading-an-existing-database)). Articles are organised with **categories** (the site menu) and **tags**.
 
 ## Stack
 
@@ -15,11 +17,11 @@ Locally nothing external is needed: one process, one database file, one uploads 
 npm install
 cp .env.example .env          # edit values (NODE_ENV=development for local work)
 npm run migrate               # create / update the database schema
-npm run seed                  # roles, permissions, categories, default settings (idempotent)
+npm run seed                  # roles, permissions, default categories, default settings (idempotent)
 npm run create-admin          # create the first Super Admin (interactive, password is never echoed)
 npm run seed:demo             # OPTIONAL, dev only: 11 sample articles, demo staff, demo ads
 npm run dev                   # http://localhost:3000   (admin: /admin)
-npm test                      # end-to-end tests (use a temporary database)
+npm test                      # tests (use a temporary database)
 ```
 
 `seed:demo` refuses to run when `NODE_ENV=production` and prints random passwords for the demo accounts once. Demo data is kept in separate scripts and never mixed with production seed.
@@ -41,11 +43,12 @@ Passwords need at least 10 characters with letters and digits. No credentials ar
 | `DATABASE_PATH` | Local SQLite file (default `./data/hayat.db`), used when `DATABASE_URL` is empty |
 | `DATABASE_URL`, `DATABASE_AUTH_TOKEN` | Hosted libSQL / Turso database (required on Vercel) |
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob store for uploads (set automatically by Vercel) |
+| `BLOB_PUBLIC_URL` | Optional override of the public Blob URL |
 | `CRON_SECRET` | Protects `/api/cron` |
 | `UPLOAD_DIR` | Media folder (default `./data/uploads`) |
 | `APP_SECRET` | 32+ random characters (`openssl rand -hex 32`) |
 | `TRUST_PROXY` | `1` when behind nginx / Caddy / Cloudflare |
-| `MAX_IMAGE_MB`, `MAX_VIDEO_MB` | Upload limits |
+| `MAX_IMAGE_MB`, `MAX_VIDEO_MB` | Upload limits (4 MB on Vercel) |
 
 ## Production deployment
 
@@ -95,29 +98,46 @@ Notes and limits on Vercel:
 * **Rate limiting** (login, comments) is per function instance, so it is best-effort on serverless. Account lockout and comment throttling are stored in the database and are exact.
 * The demo seed (`npm run seed:demo`) is for local development only.
 
+## Upgrading an existing database
+
+The Arabic-only change is **non-destructive**: French translations that already exist in the database are left in place (they are simply not shown or edited any more), and categories are kept.
+
+`004_restore_categories.js` is a conditional migration for one specific case: a database that already ran the removed `003_arabic_only_no_categories` migration (which dropped the categories). On such a database it recreates `categories`, `category_translations` and `articles.category_id`; the seed then adds the default categories, puts articles that have no category into a default one ("عامة"), and re-enables the home-page category sections. On every other database it does nothing. Old article-to-category links that `003` deleted cannot be recovered; restore a backup for that, then re-assign categories in the admin.
+
+Back up your database before any upgrade (`sqlite3 data/hayat.db ".backup backup.db"`, or a Turso dump).
+
 ## Architecture
 
 ```
 src/server.js          app, security headers (CSP), start-up (migrations), scheduled jobs (timer, lazy, /api/cron)
 api/index.js           Vercel serverless entry point (see vercel.json)
-src/db/                async libSQL layer, migrations (001_init.sql), seed, demo seed
+src/db/                async libSQL layer, migrations (.sql and conditional .js), seed, demo seed
 src/lib/               rbac, auth, articles (workflow + revisions), content (public queries), media,
                        ads, comments, settings, notify, audit, sanitize
-src/routes/public.js   /ar and /fr site, sitemap.xml, robots.txt, RSS, ad click redirect
-src/routes/admin/      /admin (dashboard, articles, taxonomy, media, ads, users, misc)
+src/routes/public.js   /ar site, sitemap.xml, robots.txt, RSS, live ticker JSON, ad click redirect
+src/routes/admin/      /admin (dashboard, articles, categories + tags, media, ads, users / settings / misc)
 src/views/             server-rendered templates (public + admin)
-src/i18n/              Arabic / French interface dictionaries
-public/                css, client js (editor, media picker), logo
-tests/e2e.test.js      16 end-to-end tests
+src/i18n/              Arabic interface dictionary
+public/                css (site, theme, arabic, admin), client js, logo, default cover
+tests/arabic-only.test.js   end-to-end tests (6)
+legacy/                original prototype
 ```
 
-### Bilingual model
+### Language model
 
-`articles` hold the stable identity; `article_translations` hold one row per language (title, slug, summary, content, SEO title and description, `is_enabled`). An article can be published in Arabic only, French only, or both. Nothing is auto-translated. If a visitor opens `/fr/article/42` and no French version exists, they see a clear notice with a link to the Arabic version (`noindex`). Categories and tags are localized the same way. URLs use `/ar/...` and `/fr/...` prefixes, localized slugs, `hreflang` with `x-default`, and a multilingual sitemap.
+The site is Arabic only. Public URLs live under `/ar/...` (`/ar/category/<slug>`, `/ar/article/<id>-<slug>`, ...); `/` and `/fr` redirect to `/ar`. Articles still use an `articles` row (stable identity) plus an `article_translations` row, which keeps the schema ready for adding a language later, but only `ar` is enabled. Nothing is auto-translated.
+
+### Content model
+
+Every article belongs to one **category** (managed in Admin > Categories; the categories form the site menu and the footer links) and can have **tags**. The home page is built from configurable sections (default: `hero, latest, popular, trending, categories, interviews, investigations, opinions, videos`, editable in Admin > Settings); the `categories` section shows one block per category marked "show on home". Articles without an image or video get the default cover (`public/img/default-cover.jpg`). Visitors do not see author names or view counts.
+
+### Live news ticker
+
+Articles flagged "show in the moving news bar" appear in an RTL scrolling ticker under the header. The browser refreshes it every minute from `/ar/ticker.json`. Settings: `breaking_enabled`, `breaking_count`, and `breaking_mode` (`flagged` = only flagged articles, `latest` = newest articles).
 
 ### Roles
 
-Super Admin (everything), Admin, Editor, Journalist, Advertising Manager. Permissions are defined in `src/lib/rbac.js` and stored in the database. Every route checks them on the server (`req.can(...)`) and workflow transitions re-check them in `src/lib/articles.js`. Super Admins can also grant or revoke individual permissions per user.
+Super Admin (everything), Admin, Editor, Journalist, Advertising Manager, built from 24 permissions. Permissions are defined in `src/lib/rbac.js` and stored in the database. Every route checks them on the server (`req.can(...)`) and workflow transitions re-check them in `src/lib/articles.js`. Super Admins can also grant or revoke individual permissions per user.
 
 ### Editorial workflow
 
@@ -126,5 +146,13 @@ Super Admin (everything), Admin, Editor, Journalist, Advertising Manager. Permis
 ### Security
 
 scrypt password hashing · server-side sessions (hashed token, httpOnly, SameSite=Lax, Secure in production) · CSRF tokens on authenticated POSTs and a double-submit cookie on login · login rate limit and 5-failure / 15-minute lockout · parameterized SQL only · allow-list HTML sanitisation of article content (video iframes limited to YouTube / Vimeo) · output escaping · strict CSP (`script-src 'self'`) · upload validation by magic bytes (SVG rejected), EXIF stripped, images re-encoded to WebP · comment honeypot, time-trap, per-IP throttle and spam filter · audit log.
+
+## Tests
+
+```bash
+npm test      # node --test tests/arabic-only.test.js
+```
+
+Six end-to-end tests run against a temporary database: publishing with a category, rejection of an invalid category, category pages / menu / sitemap and the `/fr` redirect, the ticker markup, the Arabic-only admin screens with the category manager, and the upgrade path for a database that lost its categories (`tests/fixtures/003_removed_migration.sql` reproduces what the removed migration did).
 
 See [`docs/PROGRESS.md`](docs/PROGRESS.md) for the checklist and follow-ups.

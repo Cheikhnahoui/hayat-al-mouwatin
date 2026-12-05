@@ -3,9 +3,7 @@ const db = require('../db');
 
 const DEFAULTS = {
   site_name_ar: 'حياة المواطن',
-  site_name_fr: 'Hayat Al Mouwatin',
   description_ar: 'منصة إخبارية موريتانية مستقلة تنقل لكم نبض الوطن والعالم بمهنية ومصداقية.',
-  description_fr: 'Média mauritanien indépendant : l’actualité du pays et du monde, avec rigueur et crédibilité.',
   logo: '/img/logo.png',
   favicon: '/img/logo.png',
   color_primary: '#8b1220',
@@ -14,9 +12,9 @@ const DEFAULTS = {
   phone: '',
   social_facebook: '', social_x: '', social_youtube: '', social_instagram: '', social_whatsapp: '', social_tiktok: '',
   default_lang: 'ar',
-  available_langs: 'ar,fr',
+  available_langs: 'ar',
   home_sections: 'hero,latest,popular,trending,categories,interviews,investigations,opinions,videos',
-  seo_keywords_ar: '', seo_keywords_fr: '',
+  seo_keywords_ar: '',
   seo_default_image: '/img/logo.png',
   default_cover: '/img/default-cover.jpg',   // visual used by every article that has no image and no video
   ads_enabled: '1',
@@ -55,6 +53,6 @@ async function set(obj) {
   })();
   await refresh(true);
 }
-const langs = () => { const l = cache.available_langs.split(',').filter((x) => ['ar', 'fr'].includes(x)); return l.length ? l : ['ar']; };
+const langs = () => ['ar']; // the site is Arabic-only
 
 module.exports = { all, get, bool, set, langs, refresh, EDITABLE, DEFAULTS };

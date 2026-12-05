@@ -75,8 +75,8 @@ async function profile(req, res, err) {
   const u = (await db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id));
   const body = `${u.must_change_password ? `<div class="flash err">${esc(L('يجب تغيير كلمة المرور المؤقتة قبل المتابعة.', 'Vous devez changer votre mot de passe temporaire avant de continuer.'))}</div>` : ''}${err ? `<div class="flash err">${esc(L(...(K.ERR[err] || K.ERR.invalid)))}</div>` : ''}
 <div class="two"><form method="post" enctype="multipart/form-data" class="box f" action="/admin/profile?_csrf=${encodeURIComponent(c.csrf)}"><h3>${esc(L('ملفي الشخصي', 'Mon profil'))}</h3>
-<label>${esc(L('الاسم (عربي)', 'Nom (AR)'))}<input name="name_ar" dir="rtl" value="${esc(u.name_ar)}" maxlength="80"></label><label>${esc(L('الاسم (فرنسي)', 'Nom (FR)'))}<input name="name_fr" value="${esc(u.name_fr)}" maxlength="80"></label>
-<label>${esc(L('نبذة (عربي)', 'Bio (AR)'))}<textarea name="bio_ar" dir="rtl" rows="3" maxlength="500">${esc(u.bio_ar)}</textarea></label><label>${esc(L('نبذة (فرنسي)', 'Bio (FR)'))}<textarea name="bio_fr" rows="3" maxlength="500">${esc(u.bio_fr)}</textarea></label>
+<label>${esc(L('الاسم (عربي)', 'Nom (AR)'))}<input name="name_ar" dir="rtl" value="${esc(u.name_ar)}" maxlength="80"></label>
+<label>${esc(L('نبذة (عربي)', 'Bio (AR)'))}<textarea name="bio_ar" dir="rtl" rows="3" maxlength="500">${esc(u.bio_ar)}</textarea></label>
 <label>${esc(L('الصورة الشخصية', 'Photo'))}<input type="file" name="avatar" accept="image/*"></label><div><button class="btn">${esc(L('حفظ', 'Enregistrer'))}</button></div></form>
 <form method="post" class="box f" action="/admin/profile/password">${K.csrfField(c)}<h3>${esc(L('تغيير كلمة المرور', 'Changer le mot de passe'))}</h3>
 <label>${esc(L('الحالية', 'Actuel'))}<input type="password" name="current" required autocomplete="current-password"></label><label>${esc(L('الجديدة (10 أحرف على الأقل)', 'Nouveau (10 caractères min.)'))}<input type="password" name="password" required minlength="10" autocomplete="new-password"></label><div><button class="btn">${esc(L('تغيير', 'Changer'))}</button></div></form></div>`;
@@ -92,8 +92,8 @@ router.post('/profile', (req, res) => {
       try { const m = await M.saveUpload(req.file, req.user.id, 'avatars'); if (m.kind !== 'image') throw new Error('x'); avatar = m.thumb || m.file; }
       catch { return (await profile(req, res, 'unsupported')); }
     }
-    (await db.prepare(`UPDATE users SET name_ar=@a, name_fr=@f, bio_ar=@ba, bio_fr=@bf, avatar=COALESCE(@av, avatar), updated_at=datetime('now') WHERE id=@id`)
-      .run({ a: text(b.name_ar).slice(0, 80), f: text(b.name_fr).slice(0, 80), ba: text(b.bio_ar).slice(0, 500), bf: text(b.bio_fr).slice(0, 500), av: avatar, id: req.user.id }));
+    (await db.prepare(`UPDATE users SET name_ar=@a, bio_ar=@ba, avatar=COALESCE(@av, avatar), updated_at=datetime('now') WHERE id=@id`)
+      .run({ a: text(b.name_ar).slice(0, 80), ba: text(b.bio_ar).slice(0, 500), av: avatar, id: req.user.id }));
     (await audit(req, 'profile.update', 'user', req.user.id));
     res.redirect('/admin/profile?m=saved');
   });
@@ -125,17 +125,15 @@ function settingsPage(req, res, err) {
   const chk = (k, label) => `<label class="chk"><input type="checkbox" name="${k}" value="1" ${s[k] === '1' ? 'checked' : ''}> ${esc(label)}</label>`;
   const body = `${err ? `<div class="flash err">${esc(L(...(K.ERR[err] || K.ERR.invalid)))}</div>` : ''}
 <form method="post" enctype="multipart/form-data" class="f" action="/admin/settings?_csrf=${encodeURIComponent(c.csrf)}">
-<div class="box f"><h3>${esc(L('الموقع', 'Site'))}</h3><div class="row2">${inp('site_name_ar', L('اسم الموقع (عربي)', 'Nom (AR)'), 'dir="rtl"')}${inp('site_name_fr', L('اسم الموقع (فرنسي)', 'Nom (FR)'))}</div>
-<label>${esc(L('الوصف (عربي)', 'Description (AR)'))}<textarea name="description_ar" rows="2" dir="rtl">${esc(s.description_ar)}</textarea></label><label>${esc(L('الوصف (فرنسي)', 'Description (FR)'))}<textarea name="description_fr" rows="2">${esc(s.description_fr)}</textarea></label>
+<div class="box f"><h3>${esc(L('الموقع', 'Site'))}</h3>${inp('site_name_ar', L('اسم الموقع', 'Nom'), 'dir="rtl"')}
+<label>${esc(L('الوصف', 'Description'))}<textarea name="description_ar" rows="2" dir="rtl">${esc(s.description_ar)}</textarea></label>
 <div class="row2"><label>${esc(L('الشعار', 'Logo'))} <img src="${esc(s.logo)}" alt="" width="40"><input type="file" name="logo" accept="image/*"></label><label>${esc(L('أيقونة الموقع', 'Favicon'))} <img src="${esc(s.favicon)}" alt="" width="24"><input type="file" name="favicon" accept="image/*"></label></div>
 <div class="row2"><label>${esc(L('الواجهة الافتراضية للأخبار (تُستعمل عندما لا يحتوي الخبر على صورة أو فيديو)', 'Visuel par défaut des articles (utilisé quand un article n’a ni image ni vidéo)'))} <img src="${esc(s.default_cover)}" alt="" width="96" style="display:block;margin-block:4px;border-radius:6px"><input type="file" name="default_cover" accept="image/*"></label>
 <label class="chk"><input type="checkbox" name="reset_default_cover" value="1"> ${esc(L('استعادة الواجهة الافتراضية الأصلية', 'Rétablir le visuel d’origine'))}</label></div>
 <div class="row2"><label>${esc(L('اللون الأساسي', 'Couleur principale'))}<input type="color" name="color_primary" value="${esc(s.color_primary)}"></label><label>${esc(L('اللون الداكن', 'Couleur foncée'))}<input type="color" name="color_primary_dark" value="${esc(s.color_primary_dark)}"></label></div></div>
 <div class="box f"><h3>${esc(L('التواصل والشبكات', 'Contact & réseaux'))}</h3><div class="row2">${inp('contact_email', L('البريد', 'E-mail'), 'type="email"')}${inp('phone', L('الهاتف', 'Téléphone'))}${['facebook', 'x', 'youtube', 'instagram', 'whatsapp', 'tiktok'].map((k) => inp('social_' + k, k, 'type="url" placeholder="https://"')).join('')}</div></div>
-<div class="box f"><h3>${esc(L('اللغات', 'Langues'))}</h3><div class="row2"><label>${esc(L('اللغة الافتراضية', 'Langue par défaut'))}<select name="default_lang"><option value="ar" ${s.default_lang === 'ar' ? 'selected' : ''}>العربية</option><option value="fr" ${s.default_lang === 'fr' ? 'selected' : ''}>Français</option></select></label>
-<div><label class="chk"><input type="checkbox" name="lang_ar" value="1" ${s.available_langs.includes('ar') ? 'checked' : ''}> العربية</label><label class="chk"><input type="checkbox" name="lang_fr" value="1" ${s.available_langs.includes('fr') ? 'checked' : ''}> Français</label></div></div></div>
 <div class="box f"><h3>${esc(L('أقسام الصفحة الرئيسية', 'Sections de l’accueil'))}</h3><p class="meta-line">${esc(L('الرقم = الترتيب', 'Numéro = ordre d’affichage'))}</p>${sorted.map((k, i) => `<label class="chk"><input type="number" name="ord_${k}" value="${i + 1}" style="width:60px"><input type="checkbox" name="sec_${k}" value="1" ${on.has(k) ? 'checked' : ''}> ${esc(L(...HOME_SECTIONS.find((h) => h[0] === k)[1]))}</label>`).join('')}</div>
-<div class="box f"><h3>SEO</h3><label>${esc(L('كلمات مفتاحية (عربي)', 'Mots-clés (AR)'))}<input name="seo_keywords_ar" value="${esc(s.seo_keywords_ar)}" dir="rtl"></label><label>${esc(L('كلمات مفتاحية (فرنسي)', 'Mots-clés (FR)'))}<input name="seo_keywords_fr" value="${esc(s.seo_keywords_fr)}"></label></div>
+<div class="box f"><h3>SEO</h3><label>${esc(L('كلمات مفتاحية', 'Mots-clés'))}<input name="seo_keywords_ar" value="${esc(s.seo_keywords_ar)}" dir="rtl"></label></div>
 <div class="box f"><h3>${esc(L('الإعلانات والتعليقات والعاجل', 'Publicité, commentaires, urgent'))}</h3>${chk('ads_enabled', L('تفعيل الإعلانات', 'Activer les publicités'))}${chk('comments_enabled', L('تفعيل التعليقات', 'Activer les commentaires'))}
 <div class="row2"><label>${esc(L('وضع التعليقات', 'Mode des commentaires'))}<select name="comments_mode"><option value="moderated" ${s.comments_mode === 'moderated' ? 'selected' : ''}>${esc(L('مراجعة مسبقة', 'Modération préalable'))}</option><option value="open" ${s.comments_mode === 'open' ? 'selected' : ''}>${esc(L('نشر مباشر', 'Publication directe'))}</option></select></label>${inp('comments_max_links', L('أقصى عدد روابط في التعليق', 'Liens max. par commentaire'), 'type="number" min="0" max="5"')}</div>
 <label>${esc(L('كلمات محظورة (مفصولة بفاصلة)', 'Mots interdits (séparés par des virgules)'))}<input name="comments_banned_words" value="${esc(s.comments_banned_words)}"></label>
@@ -149,14 +147,10 @@ router.post('/settings', need('settings.manage'), (req, res) => {
     if (e) return settingsPage(req, res, 'too_large');
     const b = req.body || {};
     const out = {};
-    for (const k of ['site_name_ar', 'site_name_fr', 'description_ar', 'description_fr', 'contact_email', 'phone', 'seo_keywords_ar', 'seo_keywords_fr', 'comments_banned_words']) out[k] = text(b[k]).slice(0, 400);
+    for (const k of ['site_name_ar', 'description_ar', 'contact_email', 'phone', 'seo_keywords_ar', 'comments_banned_words']) out[k] = text(b[k]).slice(0, 400);
     for (const k of ['facebook', 'x', 'youtube', 'instagram', 'whatsapp', 'tiktok']) { const v = String(b['social_' + k] || '').trim(); if (v && !isHttpUrl(v)) return settingsPage(req, res, 'invalid'); out['social_' + k] = v; }
     for (const k of ['color_primary', 'color_primary_dark']) { if (!/^#[0-9a-fA-F]{6}$/.test(b[k] || '')) return settingsPage(req, res, 'invalid'); out[k] = b[k]; }
     if (out.contact_email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(out.contact_email)) return settingsPage(req, res, 'invalid');
-    const langs = ['ar', 'fr'].filter((l) => b['lang_' + l]);
-    if (!langs.length) return settingsPage(req, res, 'invalid');
-    out.available_langs = langs.join(',');
-    out.default_lang = langs.includes(b.default_lang) ? b.default_lang : langs[0];
     out.home_sections = HOME_SECTIONS.map((h) => h[0]).filter((k) => b['sec_' + k]).sort((x, y) => (parseInt(b['ord_' + x], 10) || 99) - (parseInt(b['ord_' + y], 10) || 99)).join(',');
     for (const k of ['ads_enabled', 'comments_enabled', 'breaking_enabled']) out[k] = b[k] ? '1' : '0';
     out.comments_mode = b.comments_mode === 'open' ? 'open' : 'moderated';

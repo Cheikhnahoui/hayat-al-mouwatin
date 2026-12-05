@@ -26,7 +26,7 @@ const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHe
   handler: (req, res) => { setLc(req, res); res.status(429).send(loginPage(req, 'rate')); } });
 
 function loginPage(req, error) {
-  const lang = req.query.l === 'fr' ? 'fr' : req.query.l === 'ar' ? 'ar' : (auth.parseCookies(req).hm_lang === 'fr' ? 'fr' : 'ar');
+  const lang = 'ar'; // Arabic-only
   const L = (a, f) => (lang === 'ar' ? a : f);
   const lc = req._lc;
   const msgs = { invalid: L('بيانات الدخول غير صحيحة', 'Identifiants incorrects'), locked: L('الحساب مقفل مؤقتاً بعد محاولات فاشلة. حاول بعد 15 دقيقة.', 'Compte temporairement verrouillé. Réessayez dans 15 minutes.'),
@@ -41,7 +41,7 @@ ${error ? `<div class="flash err" role="alert">${esc(msgs[error] || msgs.invalid
 <label>${esc(L('اسم المستخدم أو البريد', 'Identifiant ou e-mail'))}<input name="identifier" required autocomplete="username" autofocus maxlength="120"></label>
 <label>${esc(L('كلمة المرور', 'Mot de passe'))}<input name="password" type="password" required autocomplete="current-password" maxlength="200"></label>
 <button class="btn">${esc(L('دخول', 'Se connecter'))}</button>
-<p class="meta" style="text-align:center"><a href="/admin/login?l=${lang === 'ar' ? 'fr' : 'ar'}">${lang === 'ar' ? 'Français' : 'العربية'}</a> · <a href="/${lang}">${esc(L('العودة للموقع', 'Retour au site'))}</a></p></form></div></body></html>`;
+<p class="meta" style="text-align:center"><a href="/${lang}">${esc(L('العودة للموقع', 'Retour au site'))}</a></p></form></div></body></html>`;
 }
 function setLc(req, res) {
   const t = token(18);
