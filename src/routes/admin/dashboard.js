@@ -15,7 +15,6 @@ router.get('/', async (req, res) => {
   const views = (await q1('SELECT COALESCE(SUM(view_count),0) n FROM articles')).n;
   const journalists = (await q1("SELECT COUNT(DISTINCT u.id) n FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id WHERE r.key='journalist' AND u.is_active=1")).n;
   const admins = (await q1("SELECT COUNT(DISTINCT u.id) n FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id WHERE r.key IN ('admin','super_admin') AND u.is_active=1")).n;
-  const cats = (await q1('SELECT COUNT(*) n FROM categories')).n;
   const card = (n, lbl, href) => `<a class="box" ${href ? `href="${href}"` : ''} style="display:block"><b>${num(n, lang)}</b><span>${esc(lbl)}</span></a>`;
 
   let stats = '';
@@ -24,7 +23,7 @@ router.get('/', async (req, res) => {
     const mv = (await q1('SELECT COALESCE(SUM(view_count),0) n FROM articles WHERE author_id = ?', req.user.id)).n;
     stats = `<div class="cards">${card(m.draft || 0, L('مسوداتي', 'Mes brouillons'), '/admin/articles?status=draft')}${card(m.pending || 0, L('قيد المراجعة', 'En relecture'), '/admin/articles?status=pending')}${card(m.rejected || 0, L('مرفوضة', 'Refusés'), '/admin/articles?status=rejected')}${card(m.published || 0, L('منشورة', 'Publiés'), '/admin/articles?status=published')}${card(mv, L('مشاهدات مقالاتي', 'Vues de mes articles'))}</div>`;
   } else {
-    stats = `<div class="cards">${card(total, L('إجمالي المقالات', 'Total articles'), '/admin/articles')}${card(by.published || 0, L('منشورة', 'Publiés'), '/admin/articles?status=published')}${card(by.draft || 0, L('مسودات', 'Brouillons'), '/admin/articles?status=draft')}${card(by.pending || 0, L('بانتظار المراجعة', 'En attente'), '/admin/articles?status=pending')}${card(by.scheduled || 0, L('مجدولة', 'Programmés'), '/admin/articles?status=scheduled')}${card(views, L('إجمالي المشاهدات', 'Vues totales'))}${card(journalists, L('الصحفيون', 'Journalistes'), '')}${card(admins, L('المديرون النشطون', 'Admins actifs'))}${card(cats, L('التصنيفات', 'Catégories'), req.can('categories.manage') ? '/admin/categories' : '')}</div>`;
+    stats = `<div class="cards">${card(total, L('إجمالي المقالات', 'Total articles'), '/admin/articles')}${card(by.published || 0, L('منشورة', 'Publiés'), '/admin/articles?status=published')}${card(by.draft || 0, L('مسودات', 'Brouillons'), '/admin/articles?status=draft')}${card(by.pending || 0, L('بانتظار المراجعة', 'En attente'), '/admin/articles?status=pending')}${card(by.scheduled || 0, L('مجدولة', 'Programmés'), '/admin/articles?status=scheduled')}${card(views, L('إجمالي المشاهدات', 'Vues totales'))}${card(journalists, L('الصحفيون', 'Journalistes'), '')}${card(admins, L('المديرون النشطون', 'Admins actifs'))}</div>`;
   }
 
   let traffic = '';

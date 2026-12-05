@@ -11,7 +11,7 @@ const CHILD_TABLES = ['article_translations', 'article_revisions', 'article_tags
 const ts = (s) => new Date(String(s).replace(' ', 'T') + 'Z').getTime();
 
 (async () => {
-  const rows = await db.prepare(`SELECT a.id, a.author_id, a.category_id, a.status, a.created_at, a.view_count,
+  const rows = await db.prepare(`SELECT a.id, a.author_id, a.status, a.created_at, a.view_count,
       COALESCE((SELECT title FROM article_translations WHERE article_id = a.id AND lang = 'ar'), '') AS ar,
       COALESCE((SELECT title FROM article_translations WHERE article_id = a.id AND lang = 'fr'), '') AS fr,
       (SELECT COUNT(*) FROM comments WHERE article_id = a.id) AS comments
@@ -20,7 +20,7 @@ const ts = (s) => new Date(String(s).replace(' ', 'T') + 'Z').getTime();
   const groups = new Map();
   for (const r of rows) {
     if (!r.ar && !r.fr) continue;
-    const key = [r.ar.trim().toLowerCase(), r.fr.trim().toLowerCase(), r.author_id, r.category_id].join('|');
+    const key = [r.ar.trim().toLowerCase(), r.fr.trim().toLowerCase(), r.author_id].join('|');
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(r);
   }

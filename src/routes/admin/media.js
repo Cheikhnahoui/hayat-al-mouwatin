@@ -72,7 +72,7 @@ async function mediaFor(req, id) {
   return m;
 }
 async function usage(id) {
-  return (await db.prepare(`SELECT (SELECT COUNT(*) FROM articles WHERE image_id=@i OR attach_image_id=@i OR video_id=@i)+(SELECT COUNT(*) FROM media WHERE poster_id=@i AND id<>@i AND kind='video' AND EXISTS (SELECT 1 FROM articles WHERE video_id = media.id))+(SELECT COUNT(*) FROM categories WHERE image_id=@i)+(SELECT COUNT(*) FROM advertisements WHERE image_id=@i) n`).get({ i: id })).n
+  return (await db.prepare(`SELECT (SELECT COUNT(*) FROM articles WHERE image_id=@i OR attach_image_id=@i OR video_id=@i)+(SELECT COUNT(*) FROM media WHERE poster_id=@i AND id<>@i AND kind='video' AND EXISTS (SELECT 1 FROM articles WHERE video_id = media.id))+(SELECT COUNT(*) FROM advertisements WHERE image_id=@i) n`).get({ i: id })).n
     + (await db.prepare(`SELECT COUNT(*) n FROM article_translations WHERE content LIKE '%' || @f || '%'`).get({ f: (await db.prepare('SELECT file FROM media WHERE id = ?').get(id))?.file || '\u0000' })).n;
 }
 router.get('/:id', async (req, res, next) => {
