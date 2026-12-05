@@ -7,7 +7,7 @@ const { notifyUser, notifyPermission } = require('./notify');
 const { audit } = require('./audit');
 
 const TYPES = ['news', 'opinion', 'interview', 'investigation', 'video'];
-const LANGS = ['ar']; // Arabic-only
+const LANGS = ['ar', 'fr'];
 
 class Denied extends Error { constructor(m = 'forbidden') { super(m); this.status = 403; } }
 class Invalid extends Error { constructor(m) { super(m); this.status = 400; } }
@@ -26,7 +26,7 @@ function assertEdit(req, a) { if (!a || !canEdit(req, a)) throw new Denied(); }
 async function snapshot(id) {
   const a = (await getRow(id));
   const tags = (await db.prepare('SELECT tag_id FROM article_tags WHERE article_id = ?').all(id)).map((r) => r.tag_id);
-  return JSON.stringify({ meta: { type: a.type, image_id: a.image_id, attach_image_id: a.attach_image_id, video_id: a.video_id, cover_kind: a.cover_kind, video_url: a.video_url, author_id: a.author_id, author_label: a.author_label, publish_at: a.publish_at, comments_enabled: a.comments_enabled }, translations: (await translations(id)), tags });
+  return JSON.stringify({ meta: { type: a.type, category_id: a.category_id, image_id: a.image_id, attach_image_id: a.attach_image_id, video_id: a.video_id, cover_kind: a.cover_kind, video_url: a.video_url, author_id: a.author_id, author_label: a.author_label, publish_at: a.publish_at, comments_enabled: a.comments_enabled }, translations: (await translations(id)), tags });
 }
 async function revision(id, userId, note = '') {
   (await db.prepare('INSERT INTO article_revisions (article_id, user_id, note, snapshot) VALUES (?,?,?,?)').run(id, userId, note, (await snapshot(id))));
@@ -99,6 +99,8 @@ async function save(req, id, f) {
   const trs = LANGS.map((l) => cleanTranslation(l, f)).filter(Boolean);
   if (!trs.length) throw new Invalid('empty');
   if (trs.some((t) => !t.title)) throw new Invalid('title');
+  const cat = parseInt(f.category_id, 10);
+  if (!(await db.prepare('SELECT 1 FROM categories WHERE id = ?').get(cat))) throw new Invalid('category');
   const type = TYPES.includes(f.type) ? f.type : 'news';
   const attachId = parseInt(f.attach_image_id, 10) || null;
   if (attachId && !(await db.prepare("SELECT 1 FROM media WHERE id = ? AND kind = 'image'").get(attachId))) throw new Invalid('image');
@@ -125,11 +127,11 @@ async function save(req, id, f) {
   const run = db.transaction(async () => {
     let aid = id;
     if (!aid) {
-      aid = (await db.prepare(`INSERT INTO articles (author_id, type, status, image_id, attach_image_id, video_id, cover_kind, video_url, author_label, comments_enabled, publish_at)
-        VALUES (?,?,'draft',?,?,?,?,?,?,?,?)`).run(authorId, type, cover.imageId, attachId, videoId, cover.kind, videoUrl, label, commentsEnabled, publishAt)).lastInsertRowid;
+      aid = (await db.prepare(`INSERT INTO articles (author_id, category_id, type, status, image_id, attach_image_id, video_id, cover_kind, video_url, author_label, comments_enabled, publish_at)
+        VALUES (?,?,?,'draft',?,?,?,?,?,?,?,?)`).run(authorId, cat, type, cover.imageId, attachId, videoId, cover.kind, videoUrl, label, commentsEnabled, publishAt)).lastInsertRowid;
     } else {
-      (await db.prepare(`UPDATE articles SET author_id=?, type=?, image_id=?, attach_image_id=?, video_id=?, cover_kind=?, video_url=?, author_label=?, comments_enabled=?, publish_at=?, updated_at=datetime('now') WHERE id=?`)
-        .run(authorId, type, cover.imageId, attachId, videoId, cover.kind, videoUrl, label, commentsEnabled, publishAt, aid));
+      (await db.prepare(`UPDATE articles SET author_id=?, category_id=?, type=?, image_id=?, attach_image_id=?, video_id=?, cover_kind=?, video_url=?, author_label=?, comments_enabled=?, publish_at=?, updated_at=datetime('now') WHERE id=?`)
+        .run(authorId, cat, type, cover.imageId, attachId, videoId, cover.kind, videoUrl, label, commentsEnabled, publishAt, aid));
     }
     (await db.prepare('UPDATE articles SET is_breaking = ? WHERE id = ?').run(breaking, aid));
     const have = new Set(trs.map((t) => t.lang));
@@ -275,10 +277,10 @@ async function restoreRevision(req, id, revId) {
   (await db.transaction(async () => {
     (await revision(id, req.user.id, 'before-restore'));
     const m = s.meta;
-    (await db.prepare(`UPDATE articles SET type=?, image_id=?, attach_image_id=?, video_id=?, cover_kind=?, video_url=?, author_label=?, comments_enabled=?, updated_at=datetime('now') WHERE id=?`)
-      .run(m.type, m.image_id ?? null, m.attach_image_id ?? null, m.video_id ?? null, m.cover_kind || (m.image_id ? 'image' : 'none'), m.video_url, m.author_label, m.comments_enabled, id));
+    (await db.prepare(`UPDATE articles SET category_id=?, type=?, image_id=?, attach_image_id=?, video_id=?, cover_kind=?, video_url=?, author_label=?, comments_enabled=?, updated_at=datetime('now') WHERE id=?`)
+      .run(m.category_id, m.type, m.image_id ?? null, m.attach_image_id ?? null, m.video_id ?? null, m.cover_kind || (m.image_id ? 'image' : 'none'), m.video_url, m.author_label, m.comments_enabled, id));
     (await db.prepare('DELETE FROM article_translations WHERE article_id = ?').run(id));
-    for (const t of Object.values(s.translations).filter((x) => x.lang === 'ar')) {
+    for (const t of Object.values(s.translations)) {
       (await db.prepare(`INSERT INTO article_translations (article_id, lang, title, slug, summary, content, seo_title, seo_description, is_enabled) VALUES (?,?,?,?,?,?,?,?,?)`)
         .run(id, t.lang, t.title, t.slug, t.summary, rich(t.content), t.seo_title, t.seo_description, t.is_enabled));
     }

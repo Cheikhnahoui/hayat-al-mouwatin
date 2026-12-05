@@ -11,6 +11,7 @@ const PERMISSIONS = {
   'articles.feature': 'Choose featured / breaking articles',
   'articles.archive': 'Archive & restore articles',
   'articles.delete': 'Delete articles',
+  'categories.manage': 'Manage categories',
   'tags.manage': 'Manage tags',
   'media.upload': 'Upload media',
   'media.manage': 'Manage / delete media',
@@ -28,24 +29,24 @@ const PERMISSIONS = {
 const ALL = Object.keys(PERMISSIONS);
 
 const ROLES = {
-  super_admin: { ar: 'مدير عام', perms: ALL },
+  super_admin: { ar: 'مدير عام', fr: 'Super administrateur', perms: ALL },
   admin: {
-    ar: 'مدير',
+    ar: 'مدير', fr: 'Administrateur',
     perms: ['articles.create', 'articles.edit_own', 'articles.edit_any', 'articles.submit', 'articles.review', 'articles.publish', 'articles.schedule',
-      'articles.feature', 'articles.archive', 'articles.delete', 'tags.manage', 'media.upload', 'media.manage',
+      'articles.feature', 'articles.archive', 'articles.delete', 'categories.manage', 'tags.manage', 'media.upload', 'media.manage',
       'comments.moderate', 'journalists.manage', 'users.view', 'analytics.view'],
   },
   editor: {
-    ar: 'محرر',
+    ar: 'محرر', fr: 'Rédacteur en chef',
     perms: ['articles.create', 'articles.edit_own', 'articles.edit_any', 'articles.submit', 'articles.review', 'articles.publish', 'articles.schedule',
       'articles.feature', 'articles.archive', 'tags.manage', 'media.upload'],
   },
   journalist: {
-    ar: 'صحفي',
+    ar: 'صحفي', fr: 'Journaliste',
     perms: ['articles.create', 'articles.edit_own', 'articles.submit', 'media.upload'],
   },
   ad_manager: {
-    ar: 'مسؤول الإعلانات',
+    ar: 'مسؤول الإعلانات', fr: 'Responsable publicité',
     perms: ['ads.manage', 'ads.stats', 'media.upload'],
   },
 };

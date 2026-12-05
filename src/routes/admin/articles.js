@@ -35,26 +35,29 @@ router.get('/', async (req, res) => {
   const c = K.ctxFor(req), { L, lang } = c;
   const status = Object.keys(K.STATUS_LABEL).includes(req.query.status) ? req.query.status : '';
   const q = String(req.query.q || '').trim().slice(0, 80);
+  const cat = parseInt(req.query.category, 10) || 0;
   const page = Math.max(parseInt(req.query.page, 10) || 1, 1), per = 20;
   const w = ['1=1'], p = {};
   if (!seesAll(req)) { w.push('a.author_id = @me'); p.me = req.user.id; }
   if (status) { w.push('a.status = @st'); p.st = status; }
+  if (cat) { w.push('a.category_id = @cat'); p.cat = cat; }
   if (q) { w.push(`EXISTS (SELECT 1 FROM article_translations t WHERE t.article_id = a.id AND t.title LIKE @q)`); p.q = `%${q.replace(/[%_\\]/g, '')}%`; }
   const where = w.join(' AND ');
   const total = (await db.prepare(`SELECT COUNT(*) n FROM articles a WHERE ${where}`).get(p)).n;
-  const rows = (await db.prepare(`SELECT a.*, u.name_ar au_ar, u.name_fr au_fr,
+  const rows = (await db.prepare(`SELECT a.*, u.name_ar au_ar, u.name_fr au_fr, ct.name cat_name,
       (SELECT title FROM article_translations WHERE article_id = a.id AND lang = @lang) t_here, (SELECT title FROM article_translations WHERE article_id = a.id ORDER BY lang LIMIT 1) t_any,
       (SELECT group_concat(lang) FROM article_translations WHERE article_id = a.id) langs
-    FROM articles a LEFT JOIN users u ON u.id = a.author_id
+    FROM articles a LEFT JOIN users u ON u.id = a.author_id JOIN category_translations ct ON ct.category_id = a.category_id AND ct.lang = @lang
     WHERE ${where} ORDER BY a.updated_at DESC LIMIT ${per} OFFSET ${(page - 1) * per}`).all({ ...p, lang }));
+  const cats = (await db.prepare('SELECT c.id, ct.name FROM categories c JOIN category_translations ct ON ct.category_id = c.id AND ct.lang = ? ORDER BY c.sort_order').all(lang));
   const counts = Object.fromEntries((await db.prepare(`SELECT status, COUNT(*) n FROM articles a WHERE ${seesAll(req) ? '1=1' : 'a.author_id = ' + Number(req.user.id)} GROUP BY status`).all()).map((r) => [r.status, r.n]));
   const tabs = ['', ...Object.keys(K.STATUS_LABEL)].map((s) => `<a class="btn ${s === status ? '' : 'gh'} sm" href="/admin/articles?status=${s}">${esc(s ? L(...K.STATUS_LABEL[s]) : L('الكل', 'Tous'))}${s ? ` (${counts[s] || 0})` : ''}</a>`).join(' ');
   const pages = Math.max(1, Math.ceil(total / per));
-  const qs = (n) => `/admin/articles?${new URLSearchParams({ status, q, page: n }).toString()}`;
+  const qs = (n) => `/admin/articles?${new URLSearchParams({ status, q, category: cat || '', page: n }).toString()}`;
   const body = `<div class="bar">${req.can('articles.create') ? `<a class="btn" href="/admin/articles/new">+ ${esc(L('مقال جديد', 'Nouvel article'))}</a>` : ''}${tabs}</div>
-<form class="bar" method="get"><input type="hidden" name="status" value="${esc(status)}"><input name="q" value="${esc(q)}" placeholder="${esc(L('بحث في العناوين…', 'Rechercher un titre…'))}"><button class="btn sm">${esc(L('تصفية', 'Filtrer'))}</button></form>
-${K.table([L('العنوان', 'Titre'), L('الحالة', 'Statut'), L('الكاتب', 'Auteur'), L('المشاهدات', 'Vues'), L('آخر تعديل', 'Modifié')],
-    rows.map((r) => `<tr><td data-l="${esc(L('العنوان', 'Titre'))}"><a href="/admin/articles/${r.id}"><b>${esc(r.t_here || r.t_any || '#' + r.id)}</b></a>${r.featured_slot ? ` <span class="badge">★</span>` : ''}${r.is_breaking ? ` <span class="badge st-rejected">${esc(L('عاجل', 'Urgent'))}</span>` : ''}</td><td>${K.badge(c, r.status)}</td><td>${esc(lang === 'ar' ? r.au_ar || r.au_fr : r.au_fr || r.au_ar)}</td><td>${num(r.view_count, lang)}</td><td>${K.dt(c, r.updated_at)}</td></tr>`)).replace('<table>', '<table class="resp">')}
+<form class="bar" method="get"><input type="hidden" name="status" value="${esc(status)}"><input name="q" value="${esc(q)}" placeholder="${esc(L('بحث في العناوين…', 'Rechercher un titre…'))}"><select name="category"><option value="">${esc(L('كل التصنيفات', 'Toutes catégories'))}</option>${cats.map((x) => `<option value="${x.id}" ${x.id === cat ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select><button class="btn sm">${esc(L('تصفية', 'Filtrer'))}</button></form>
+${K.table([L('العنوان', 'Titre'), L('الحالة', 'Statut'), L('التصنيف', 'Catégorie'), L('الكاتب', 'Auteur'), L('اللغات', 'Langues'), L('المشاهدات', 'Vues'), L('آخر تعديل', 'Modifié')],
+    rows.map((r) => `<tr><td data-l="${esc(L('العنوان', 'Titre'))}"><a href="/admin/articles/${r.id}"><b>${esc(r.t_here || r.t_any || '#' + r.id)}</b></a>${r.featured_slot ? ` <span class="badge">★</span>` : ''}${r.is_breaking ? ` <span class="badge st-rejected">${esc(L('عاجل', 'Urgent'))}</span>` : ''}</td><td>${K.badge(c, r.status)}</td><td>${esc(r.cat_name)}</td><td>${esc(lang === 'ar' ? r.au_ar || r.au_fr : r.au_fr || r.au_ar)}</td><td>${esc(String(r.langs || '').toUpperCase().replace(',', ' · '))}</td><td>${num(r.view_count, lang)}</td><td>${K.dt(c, r.updated_at)}</td></tr>`)).replace('<table>', '<table class="resp">')}
 <div class="pager">${page > 1 ? `<a href="${qs(page - 1)}">‹</a>` : ''}<span class="cur">${page} / ${pages}</span>${page < pages ? `<a href="${qs(page + 1)}">›</a>` : ''}</div>`;
   res.send(K.shell(c, { title: L('المقالات', 'Articles'), active: 'articles', body }));
 });
@@ -66,6 +69,7 @@ async function formPage(req, res, art, values, errKey) {
   const tr = art ? (await A.translations(art.id)) : {};
   const v = (k, d = '') => (values && k in values ? values[k] : d);
   const val = (l, f) => v(`${f}_${l}`, tr[l] ? tr[l][f] : '');
+  const cats = (await db.prepare('SELECT c.id, ct.name FROM categories c JOIN category_translations ct ON ct.category_id = c.id AND ct.lang = ? ORDER BY c.sort_order').all(lang));
   const attachId = v('attach_image_id', art?.attach_image_id || '');
   const attachRow = attachId ? (await db.prepare('SELECT * FROM media WHERE id = ?').get(attachId)) : null;
   const vidId = v('video_id', art?.video_id || '');
@@ -101,8 +105,9 @@ ${editable ? `<div class="ed-tb" aria-label="editor"><button type="button" data-
   const buttons = editable
     ? `<div class="formbar"><button class="btn big" name="intent" value="${mainBtn.intent}">${esc(L(mainBtn.ar, mainBtn.fr))}</button>${mainBtn.intent !== 'save' ? `<button class="btn gh" name="intent" value="save">${esc(L('حفظ كمسودة', 'Enregistrer le brouillon'))}</button>` : ''}</div>` : '';
   const form = `<form method="post" class="f" data-editor action="${isNew ? '/admin/articles' : `/admin/articles/${art.id}/save`}">${K.csrfField(c)}
-<div class="box">${(await pane('ar', true))}</div>
+<div class="box" data-tabs><div class="tabs" role="tablist"><button type="button" class="on">العربية</button><button type="button">Français</button></div>${(await pane('ar', true))}${(await pane('fr', false))}</div>
 <div class="box"><h3>${esc(L('الإعدادات', 'Paramètres'))}</h3><div class="row2">
+<label>${esc(L('القسم (يظهر في القائمة)', 'Rubrique (affichée dans le menu)'))}<select name="category_id" ${dis}>${cats.map((x) => `<option value="${x.id}" ${String(v('category_id', art?.category_id)) === String(x.id) ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
 <label style="display:none">${esc(L('النوع', 'Type'))}<select name="type" ${dis}>${A.TYPES.map((x) => `<option value="${x}" ${v('type', art?.type || 'news') === x ? 'selected' : ''}>${esc({ news: L('خبر', 'Actualité'), opinion: L('رأي/تحليل', 'Opinion/analyse'), interview: L('حوار', 'Interview'), investigation: L('تحقيق', 'Enquête'), video: L('فيديو', 'Vidéo') }[x])}</option>`).join('')}</select></label>
 <label>${esc(L('رابط فيديو (يوتيوب/فيميو)', 'Lien vidéo (YouTube/Vimeo)'))}<input name="video_url" value="${esc(v('video_url', art?.video_url || ''))}" ${dis} placeholder="https://"></label>
 <label>${esc(L('توقيع الكاتب (اختياري)', 'Signature (facultatif)'))}<input name="author_label" value="${esc(v('author_label', art?.author_label || ''))}" maxlength="120" ${dis}></label>

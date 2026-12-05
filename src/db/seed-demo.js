@@ -44,16 +44,22 @@ for (const [i, name] of [...new Set(data.articles.map((a) => a.author))].entries
   authors[name] = (await mkUser(`demo_journalist${i + 1}`, 'journalist', name, name));
 }
 
+const catId = async (key) => {
+  const k = key === 'intl' ? 'international' : key === 'sport' ? 'sports' : key === 'tech' ? 'technology' : key;
+  return (await db.prepare('SELECT id FROM categories WHERE key = ?').get(k)).id;
+};
 const para = (s) => s.split('\n').map((p) => `<p>${p.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</p>`).join('');
 
 for (const [i, a] of data.articles.entries()) {
   const type = a.opinion ? 'opinion' : 'news';
   const pub = `${a.date} ${String(14 - (i % 6)).padStart(2, '0')}:${String(10 + i * 3).padStart(2, '0')}:00`;
-  const id = (await db.prepare(`INSERT INTO articles (author_id, type, status, featured_slot, is_breaking, published_at, view_count, comments_enabled)
-    VALUES (?,?,'published',?,?,?,?,1)`).run(authors[a.author], type, i === 0 ? 'main' : i === 1 || i === 2 ? 'secondary' : null, i < 5 && !a.opinion ? 1 : 0, pub, a.views)).lastInsertRowid;
+  const id = (await db.prepare(`INSERT INTO articles (author_id, category_id, type, status, featured_slot, is_breaking, published_at, view_count, comments_enabled)
+    VALUES (?,?,?,'published',?,?,?,?,1)`).run(authors[a.author], (await catId(a.cat)), type, i === 0 ? 'main' : i === 1 || i === 2 ? 'secondary' : null, i < 5 && !a.opinion ? 1 : 0, pub, a.views)).lastInsertRowid;
   const ins = db.prepare('INSERT INTO article_translations (article_id, lang, title, slug, summary, content, seo_title, seo_description) VALUES (?,?,?,?,?,?,?,?)');
   const sum = (b) => b.split('\n')[0].slice(0, 220);
   (await ins.run(id, 'ar', a.title_ar, slugify(a.title_ar), sum(a.body_ar), para(a.body_ar), '', ''));
+  // demo of "single-language" publishing: the last two opinion pieces are Arabic-only
+  if (!(a.opinion && i >= data.articles.length - 2)) (await ins.run(id, 'fr', a.title_fr, slugify(a.title_fr), sum(a.body_fr), para(a.body_fr), '', ''));
   (await db.prepare("INSERT INTO article_views (article_id, day, views) VALUES (?, date('now'), ?)").run(id, Math.round(a.views / 40)));
 }
 

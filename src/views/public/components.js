@@ -31,10 +31,10 @@ function pic(a, { eager = false, sizes = '(max-width:860px) 100vw, 400px', size 
 const typeTag = (ctx, a) => (a.type && a.type !== 'news' ? `<span class="tag type">${esc(ctx.t(a.type))}</span>` : '');
 const link = (ctx, a) => articlePath(ctx.lang, a);
 
-const card = (ctx, a) => `<a class="c" href="${link(ctx, a)}">${pic(a)}<div class="b">${typeTag(ctx, a)}<h3>${esc(a.title)}</h3>${a.summary ? `<p class="sum">${esc(a.summary)}</p>` : ''}<span class="meta">${fmtDate(a.published_at, ctx.lang)}</span></div></a>`;
-const row = (ctx, a) => `<a class="row" href="${link(ctx, a)}">${pic(a)}<div><h4>${esc(a.title)}</h4><span class="meta">${fmtDate(a.published_at, ctx.lang)}</span></div></a>`;
-const hero = (ctx, a, eager = false) => `<a class="big" href="${link(ctx, a)}">${pic(a, { eager, size: 'large', sizes: '(max-width:860px) 100vw, 780px' })}<div class="cap"><h2>${esc(a.title)}</h2><span class="meta">${fmtDate(a.published_at, ctx.lang)}</span></div></a>`;
-const heroSmall = (ctx, a) => `<a class="big" href="${link(ctx, a)}">${pic(a)}<div class="cap"><h3>${esc(a.title)}</h3></div></a>`;
+const card = (ctx, a) => `<a class="c" href="${link(ctx, a)}">${pic(a)}<div class="b"><span class="tag">${esc(a.cat_name)}</span>${typeTag(ctx, a)}<h3>${esc(a.title)}</h3>${a.summary ? `<p class="sum">${esc(a.summary)}</p>` : ''}<span class="meta">${fmtDate(a.published_at, ctx.lang)}</span></div></a>`;
+const row = (ctx, a) => `<a class="row" href="${link(ctx, a)}">${pic(a)}<div><h4>${esc(a.title)}</h4><span class="meta">${esc(a.cat_name)} · ${fmtDate(a.published_at, ctx.lang)}</span></div></a>`;
+const hero = (ctx, a, eager = false) => `<a class="big" href="${link(ctx, a)}">${pic(a, { eager, size: 'large', sizes: '(max-width:860px) 100vw, 780px' })}<div class="cap"><span class="tag">${esc(a.cat_name)}</span><h2>${esc(a.title)}</h2><span class="meta">${fmtDate(a.published_at, ctx.lang)}</span></div></a>`;
+const heroSmall = (ctx, a) => `<a class="big" href="${link(ctx, a)}">${pic(a)}<div class="cap"><span class="tag">${esc(a.cat_name)}</span><h3>${esc(a.title)}</h3></div></a>`;
 const sectionHead = (title, href, more) => `<div class="sh"><h2>${esc(title)}</h2>${href ? `<a class="more" href="${href}">${esc(more)} ›</a>` : ''}</div>`;
 const popList = (ctx, items) => `<div class="pop">${items.map((a) => `<a href="${link(ctx, a)}"><span>${esc(a.title)}</span></a>`).join('')}</div>`;
 
