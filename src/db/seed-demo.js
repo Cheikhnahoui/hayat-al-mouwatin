@@ -45,7 +45,7 @@ for (const [i, name] of [...new Set(data.articles.map((a) => a.author))].entries
 }
 
 const catId = async (key) => {
-  const k = key === 'intl' ? 'international' : key === 'sport' ? 'sports' : key === 'tech' ? 'technology' : key;
+  const k = { intl: 'news', national: 'news', tech: 'news', sport: 'sports' }[key] || key;
   return (await db.prepare('SELECT id FROM categories WHERE key = ?').get(k)).id;
 };
 const para = (s) => s.split('\n').map((p) => `<p>${p.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</p>`).join('');
