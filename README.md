@@ -102,7 +102,7 @@ Notes and limits on Vercel:
 
 The Arabic-only change is **non-destructive**: French translations that already exist in the database are left in place (they are simply not shown or edited any more), and categories are kept.
 
-`004_restore_categories.js` is a conditional migration for one specific case: a database that already ran the removed `003_arabic_only_no_categories` migration (which dropped the categories). On such a database it recreates `categories`, `category_translations` and `articles.category_id`; the seed then adds the default categories, puts articles that have no category into a default one ("عامة"), and re-enables the home-page category sections. On every other database it does nothing. Old article-to-category links that `003` deleted cannot be recovered; restore a backup for that, then re-assign categories in the admin.
+`004_restore_categories.js` is a conditional migration for one specific case: a database that already ran the removed `003_arabic_only_no_categories` migration (which dropped the categories). On such a database it recreates `categories`, `category_translations` and `articles.category_id`; the seed then adds the default categories, puts articles that have no category into "الأخبار", and re-enables the home-page category sections. On every other database it does nothing. Old article-to-category links that `003` deleted cannot be recovered; restore a backup for that, then re-assign categories in the admin.
 
 Back up your database before any upgrade (`sqlite3 data/hayat.db ".backup backup.db"`, or a Turso dump).
 
@@ -129,7 +129,7 @@ The site is Arabic only. Public URLs live under `/ar/...` (`/ar/category/<slug>`
 
 ### Content model
 
-Every article belongs to one **category** (managed in Admin > Categories; the categories form the site menu and the footer links) and can have **tags**. The home page is built from configurable sections (default: `hero, latest, popular, trending, categories, interviews, investigations, opinions, videos`, editable in Admin > Settings); the `categories` section shows one block per category marked "show on home". Articles without an image or video get the default cover (`public/img/default-cover.jpg`). Visitors do not see author names or view counts.
+Every article belongs to one **category** (defaults: الرئيسية، الأخبار، السياسة، الاقتصاد، قضايا المواطنين، المجتمع، الرياضة، الثقافة، مقالات، الفيديوهات; the seed only creates them when there are none) (managed in Admin > Categories; the categories form the site menu and the footer links) and can have **tags**. The home page is built from configurable sections (default: `hero, latest, popular, trending, categories, interviews, investigations, opinions, videos`, editable in Admin > Settings); the `categories` section shows one block per category marked "show on home". Articles without an image or video get the default cover (`public/img/default-cover.jpg`). Visitors do not see author names or view counts.
 
 ### Live news ticker
 

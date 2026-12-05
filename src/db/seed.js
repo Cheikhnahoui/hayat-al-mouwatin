@@ -6,14 +6,16 @@ const settings = require('../lib/settings');
 const { slugify } = require('../lib/util');
 
 const CATEGORIES = [
-  { key: 'national', ar: 'الوطنية', hue: 345, slug_ar: 'وطنية' },
-  { key: 'international', ar: 'الدولية', hue: 210, slug_ar: 'دولية' },
-  { key: 'politics', ar: 'السياسة', hue: 15, slug_ar: 'سياسة' },
-  { key: 'economy', ar: 'الاقتصاد', hue: 40, slug_ar: 'اقتصاد' },
-  { key: 'society', ar: 'المجتمع', hue: 130, slug_ar: 'مجتمع' },
-  { key: 'sports', ar: 'الرياضة', hue: 100, slug_ar: 'رياضة' },
-  { key: 'culture', ar: 'الثقافة', hue: 285, slug_ar: 'ثقافة' },
-  { key: 'technology', ar: 'التكنولوجيا', hue: 190, slug_ar: 'تكنولوجيا' },
+  { key: 'home', ar: 'الرئيسية', hue: 345, slug_ar: 'الرئيسية' },
+  { key: 'news', ar: 'الأخبار', hue: 210, slug_ar: 'الأخبار' },
+  { key: 'politics', ar: 'السياسة', hue: 15, slug_ar: 'السياسة' },
+  { key: 'economy', ar: 'الاقتصاد', hue: 40, slug_ar: 'الاقتصاد' },
+  { key: 'citizens', ar: 'قضايا المواطنين', hue: 160, slug_ar: 'قضايا-المواطنين' },
+  { key: 'society', ar: 'المجتمع', hue: 130, slug_ar: 'المجتمع' },
+  { key: 'sports', ar: 'الرياضة', hue: 100, slug_ar: 'الرياضة' },
+  { key: 'culture', ar: 'الثقافة', hue: 285, slug_ar: 'الثقافة' },
+  { key: 'opinions', ar: 'مقالات', hue: 25, slug_ar: 'مقالات' },
+  { key: 'videos', ar: 'الفيديوهات', hue: 190, slug_ar: 'الفيديوهات' },
 ];
 
 async function seed() {
@@ -35,14 +37,11 @@ async function seed() {
       }
     }
   })());
-  // articles without a category (a database that once lost its categories): adopt them into a default one
+  // articles without a category (a database that once lost its categories): adopt them into "الأخبار"
   if (await db.prepare('SELECT 1 FROM articles WHERE category_id IS NULL LIMIT 1').get()) {
-    let gid = (await db.prepare("SELECT id FROM categories WHERE key = 'general'").get())?.id;
-    if (!gid) {
-      gid = (await db.prepare("INSERT INTO categories (key, hue, sort_order) VALUES ('general', 0, 0)").run()).lastInsertRowid;
-      (await db.prepare('INSERT INTO category_translations (category_id, lang, name, slug, description) VALUES (?,?,?,?,?)').run(gid, 'ar', 'عامة', 'عامة', 'أخبار عامة'));
-    }
-    (await db.prepare('UPDATE articles SET category_id = ? WHERE category_id IS NULL').run(gid));
+    const gid = (await db.prepare("SELECT id FROM categories WHERE key = 'news'").get())?.id
+      || (await db.prepare('SELECT id FROM categories ORDER BY sort_order, id LIMIT 1').get())?.id;
+    if (gid) (await db.prepare('UPDATE articles SET category_id = ? WHERE category_id IS NULL').run(gid));
   }
   // make sure every default setting exists in DB so it shows up in the settings screen
   const have = new Set((await db.prepare('SELECT key FROM settings').all()).map((r) => r.key));
@@ -53,7 +52,7 @@ async function seed() {
 // role / permission definitions changed since the last run.
 async function ensureSeeded() {
   await db.migrate();
-  const version = require('crypto').createHash('sha1').update(JSON.stringify([PERMISSIONS, ROLES, CATEGORIES, 3])).digest('hex');
+  const version = require('crypto').createHash('sha1').update(JSON.stringify([PERMISSIONS, ROLES, CATEGORIES, 4])).digest('hex');
   const row = await db.prepare("SELECT value FROM settings WHERE key = '_seed_version'").get();
   if (row && row.value === version) return false;
   await seed();

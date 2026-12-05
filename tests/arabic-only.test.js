@@ -116,7 +116,7 @@ test('upgrade: a database that lost its categories gets them back (articles kept
     const db = require('./src/db');
     (async () => {
       await db.migrate();
-      await db.prepare("INSERT INTO categories (key, hue, sort_order) VALUES ('national', 0, 1)").run();
+      await db.prepare("INSERT INTO categories (key, hue, sort_order) VALUES ('old', 0, 1)").run();
       await db.prepare("INSERT INTO category_translations (category_id, lang, name, slug) VALUES (1, 'ar', 'الوطنية', 'watania')").run();
       await db.prepare("INSERT INTO articles (category_id, type, status, published_at) VALUES (1, 'news', 'published', datetime('now'))").run();
       await db.prepare("INSERT INTO article_translations (article_id, lang, title, slug, summary, content) VALUES (1, 'ar', 'مقال قديم', 'old', 's', '<p>x</p>')").run();
@@ -128,14 +128,18 @@ test('upgrade: a database that lost its categories gets them back (articles kept
       const cats = (await db.prepare('SELECT COUNT(*) n FROM categories').get()).n;
       const orphan = (await db.prepare('SELECT COUNT(*) n FROM articles WHERE category_id IS NULL').get()).n;
       const shown = (await require('./src/lib/content').list('ar', { limit: 10 })).map((a) => a.title);
+      const names = (await db.prepare("SELECT ct.name FROM categories c JOIN category_translations ct ON ct.category_id = c.id AND ct.lang = 'ar' ORDER BY c.sort_order, c.id").all()).map((r) => r.name);
+      const adopted = (await db.prepare("SELECT ct.name FROM articles a JOIN category_translations ct ON ct.category_id = a.category_id AND ct.lang = 'ar' WHERE a.id = 1").get()).name;
       const perm = (await db.prepare("SELECT COUNT(*) n FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id WHERE p.key = 'categories.manage'").get()).n;
-      console.log(JSON.stringify({ lost, cats, orphan, shown, perm }));
+      console.log(JSON.stringify({ lost, cats, names, adopted, orphan, shown, perm }));
     })().catch((e) => { console.error(e); process.exit(1); });`;
   const r = spawnSync(process.execPath, ['-e', script], { cwd: path.resolve(__dirname, '..'), encoding: 'utf8', env: { ...process.env, DATABASE_PATH: dbFile, DATABASE_URL: '', NODE_ENV: 'test' } });
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout.trim().split('\n').pop());
   assert.equal(out.lost, true, 'test setup: the old migration really removed categories');
-  assert.ok(out.cats >= 8, 'default categories are back');
+  assert.equal(out.cats, 10, "the client's 10 categories are back");
+  assert.deepEqual(out.names, ['الرئيسية', 'الأخبار', 'السياسة', 'الاقتصاد', 'قضايا المواطنين', 'المجتمع', 'الرياضة', 'الثقافة', 'مقالات', 'الفيديوهات']);
+  assert.equal(out.adopted, 'الأخبار', 'the old article was put into الأخبار');
   assert.equal(out.orphan, 0, 'no article is left without a category');
   assert.deepEqual(out.shown, ['مقال قديم'], 'the old article is visible again');
   assert.ok(out.perm >= 1, 'categories.manage is granted again');
