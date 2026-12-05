@@ -6,7 +6,6 @@ const settings = require('../lib/settings');
 const { slugify } = require('../lib/util');
 
 const CATEGORIES = [
-  { key: 'home', ar: 'الرئيسية', hue: 345, slug_ar: 'الرئيسية' },
   { key: 'news', ar: 'الأخبار', hue: 210, slug_ar: 'الأخبار' },
   { key: 'politics', ar: 'السياسة', hue: 15, slug_ar: 'السياسة' },
   { key: 'economy', ar: 'الاقتصاد', hue: 40, slug_ar: 'الاقتصاد' },
@@ -52,7 +51,7 @@ async function seed() {
 // role / permission definitions changed since the last run.
 async function ensureSeeded() {
   await db.migrate();
-  const version = require('crypto').createHash('sha1').update(JSON.stringify([PERMISSIONS, ROLES, CATEGORIES, 4])).digest('hex');
+  const version = require('crypto').createHash('sha1').update(JSON.stringify([PERMISSIONS, ROLES, CATEGORIES, 5])).digest('hex');
   const row = await db.prepare("SELECT value FROM settings WHERE key = '_seed_version'").get();
   if (row && row.value === version) return false;
   await seed();

@@ -137,10 +137,45 @@ test('upgrade: a database that lost its categories gets them back (articles kept
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout.trim().split('\n').pop());
   assert.equal(out.lost, true, 'test setup: the old migration really removed categories');
-  assert.equal(out.cats, 10, "the client's 10 categories are back");
-  assert.deepEqual(out.names, ['الرئيسية', 'الأخبار', 'السياسة', 'الاقتصاد', 'قضايا المواطنين', 'المجتمع', 'الرياضة', 'الثقافة', 'مقالات', 'الفيديوهات']);
+  assert.equal(out.cats, 9, "the client's 9 categories are back");
+  assert.deepEqual(out.names, ['الأخبار', 'السياسة', 'الاقتصاد', 'قضايا المواطنين', 'المجتمع', 'الرياضة', 'الثقافة', 'مقالات', 'الفيديوهات']);
   assert.equal(out.adopted, 'الأخبار', 'the old article was put into الأخبار');
   assert.equal(out.orphan, 0, 'no article is left without a category');
   assert.deepEqual(out.shown, ['مقال قديم'], 'the old article is visible again');
   assert.ok(out.perm >= 1, 'categories.manage is granted again');
+});
+
+test('upgrade: the generic categories of the first release are replaced by the client\'s', () => {
+  const { spawnSync } = require('child_process');
+  const script = `
+    const db = require('./src/db');
+    (async () => {
+      await db.migrate();
+      const add = async (key, name, slug, n) => { const id = (await db.prepare('INSERT INTO categories (key, hue, sort_order) VALUES (?,?,?)').run(key, 0, n)).lastInsertRowid;
+        await db.prepare("INSERT INTO category_translations (category_id, lang, name, slug) VALUES (?, 'ar', ?, ?)").run(id, name, slug); return id; };
+      const general = await add('general', 'عامة', 'عامة', 0);
+      await add('national', 'الوطنية', 'وطنية', 1); await add('international', 'الدولية', 'دولية', 2);
+      await add('politics', 'السياسة', 'سياسة', 3); await add('economy', 'الاقتصاد', 'اقتصاد', 4);
+      await add('society', 'المجتمع', 'مجتمع', 5); await add('sports', 'الرياضة', 'رياضة', 6);
+      await add('culture', 'الثقافة', 'ثقافة', 7);
+      const renamed = await add('technology', 'علوم', 'علوم', 8);   // edited by the client: must be kept
+      await db.prepare("INSERT INTO articles (category_id, type, status, published_at) VALUES (?, 'news', 'published', datetime('now'))").run(general);
+      await db.prepare("INSERT INTO article_translations (article_id, lang, title, slug, summary, content) VALUES (1, 'ar', 'مقال', 'm', 's', '<p>x</p>')").run();
+      await db.prepare("DELETE FROM _migrations WHERE name LIKE '005%'").run();
+      await db.migrate();
+      const names = (await db.prepare("SELECT ct.name FROM categories c JOIN category_translations ct ON ct.category_id = c.id AND ct.lang = 'ar' ORDER BY c.sort_order, c.id").all()).map((r) => r.name);
+      const art = (await db.prepare("SELECT ct.name FROM articles a JOIN category_translations ct ON ct.category_id = a.category_id AND ct.lang = 'ar' WHERE a.id = 1").get()).name;
+      await db.prepare("DELETE FROM _migrations WHERE name LIKE '005%'").run();
+      await db.migrate();   // second run must change nothing
+      const again = (await db.prepare('SELECT COUNT(*) n FROM categories').get()).n;
+      console.log(JSON.stringify({ names, art, again }));
+    })().catch((e) => { console.error(e); process.exit(1); });`;
+  const r = spawnSync(process.execPath, ['-e', script], { cwd: path.resolve(__dirname, '..'), encoding: 'utf8', env: { ...process.env, DATABASE_PATH: path.join(tmp, 'generic.db'), DATABASE_URL: '', NODE_ENV: 'test' } });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout.trim().split('\n').pop());
+  assert.deepEqual(out.names.filter((n) => n !== 'علوم'), ['الأخبار', 'السياسة', 'الاقتصاد', 'قضايا المواطنين', 'المجتمع', 'الرياضة', 'الثقافة', 'مقالات', 'الفيديوهات']);
+  assert.ok(out.names.includes('علوم'), 'a category renamed by the client is kept');
+  assert.ok(!out.names.some((n) => ['عامة', 'الوطنية', 'الدولية'].includes(n)), 'untouched generic ones are gone');
+  assert.equal(out.art, 'الأخبار', 'articles of "عامة" moved to الأخبار');
+  assert.equal(out.again, 10);
 });

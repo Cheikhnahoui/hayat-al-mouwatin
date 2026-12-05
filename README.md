@@ -102,7 +102,9 @@ Notes and limits on Vercel:
 
 The Arabic-only change is **non-destructive**: French translations that already exist in the database are left in place (they are simply not shown or edited any more), and categories are kept.
 
-`004_restore_categories.js` is a conditional migration for one specific case: a database that already ran the removed `003_arabic_only_no_categories` migration (which dropped the categories). On such a database it recreates `categories`, `category_translations` and `articles.category_id`; the seed then adds the default categories, puts articles that have no category into "الأخبار", and re-enables the home-page category sections. On every other database it does nothing. Old article-to-category links that `003` deleted cannot be recovered; restore a backup for that, then re-assign categories in the admin.
+`004_restore_categories.js` is a conditional migration for one specific case: a database that already ran the removed `003_arabic_only_no_categories` migration (which dropped the categories). On such a database it recreates `categories`, `category_translations` and `articles.category_id`; the seed then adds the default categories, puts articles that have no category into "الأخبار", and re-enables the home-page category sections. On every other database it does nothing.
+
+`005_client_categories.js` fixes databases that went through the first Arabic-only release, which had created a generic set of categories (الوطنية، الدولية، ... and «عامة»): it replaces the untouched generic ones with the client's categories and moves their articles to «الأخبار». Categories that were renamed by the client are kept. Old article-to-category links that `003` deleted cannot be recovered; restore a backup for that, then re-assign categories in the admin.
 
 Back up your database before any upgrade (`sqlite3 data/hayat.db ".backup backup.db"`, or a Turso dump).
 
@@ -119,7 +121,7 @@ src/routes/admin/      /admin (dashboard, articles, categories + tags, media, ad
 src/views/             server-rendered templates (public + admin)
 src/i18n/              Arabic interface dictionary
 public/                css (site, theme, arabic, admin), client js, logo, default cover
-tests/arabic-only.test.js   end-to-end tests (6)
+tests/arabic-only.test.js   end-to-end tests (7)
 legacy/                original prototype
 ```
 
@@ -129,7 +131,7 @@ The site is Arabic only. Public URLs live under `/ar/...` (`/ar/category/<slug>`
 
 ### Content model
 
-Every article belongs to one **category** (defaults: الرئيسية، الأخبار، السياسة، الاقتصاد، قضايا المواطنين، المجتمع، الرياضة، الثقافة، مقالات، الفيديوهات; the seed only creates them when there are none) (managed in Admin > Categories; the categories form the site menu and the footer links) and can have **tags**. The home page is built from configurable sections (default: `hero, latest, popular, trending, categories, interviews, investigations, opinions, videos`, editable in Admin > Settings); the `categories` section shows one block per category marked "show on home". Articles without an image or video get the default cover (`public/img/default-cover.jpg`). Visitors do not see author names or view counts.
+Every article belongs to one **category** (defaults: الأخبار، السياسة، الاقتصاد، قضايا المواطنين، المجتمع، الرياضة، الثقافة، مقالات، الفيديوهات; the menu always starts with a fixed «الرئيسية» link; the seed only creates them when there are none) (managed in Admin > Categories; the categories form the site menu and the footer links) and can have **tags**. The home page is built from configurable sections (default: `hero, latest, popular, trending, categories, interviews, investigations, opinions, videos`, editable in Admin > Settings); the `categories` section shows one block per category marked "show on home". Articles without an image or video get the default cover (`public/img/default-cover.jpg`). Visitors do not see author names or view counts.
 
 ### Live news ticker
 
@@ -153,6 +155,6 @@ scrypt password hashing · server-side sessions (hashed token, httpOnly, SameSit
 npm test      # node --test tests/arabic-only.test.js
 ```
 
-Six end-to-end tests run against a temporary database: publishing with a category, rejection of an invalid category, category pages / menu / sitemap and the `/fr` redirect, the ticker markup, the Arabic-only admin screens with the category manager, and the upgrade path for a database that lost its categories (`tests/fixtures/003_removed_migration.sql` reproduces what the removed migration did).
+Seven end-to-end tests run against a temporary database: publishing with a category, rejection of an invalid category, category pages / menu / sitemap and the `/fr` redirect, the ticker markup, the Arabic-only admin screens with the category manager, and two upgrade paths: a database that lost its categories, and one that got the first release's generic categories (`tests/fixtures/003_removed_migration.sql` reproduces what the removed migration did).
 
 See [`docs/PROGRESS.md`](docs/PROGRESS.md) for the checklist and follow-ups.
