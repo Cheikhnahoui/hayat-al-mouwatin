@@ -23,11 +23,11 @@ async function catRow(id) {
 }
 router.get('/categories', need('categories.manage'), async (req, res) => {
   const c = K.ctxFor(req), { L, lang } = c;
-  const rows = (await db.prepare(`SELECT c.*, (SELECT name FROM category_translations WHERE category_id=c.id AND lang='ar') name_ar, (SELECT name FROM category_translations WHERE category_id=c.id AND lang='fr') name_fr,
+  const rows = (await db.prepare(`SELECT c.*, (SELECT name FROM category_translations WHERE category_id=c.id AND lang='ar') name_ar,
     (SELECT COUNT(*) FROM articles WHERE category_id = c.id) n FROM categories c ORDER BY c.sort_order, c.id`).all());
   const body = `<p><a class="btn" href="/admin/categories/new">+ ${esc(L('تصنيف جديد', 'Nouvelle catégorie'))}</a></p>
-<form method="post" action="/admin/categories/order">${K.csrfField(c)}<div class="box">${K.table([L('الترتيب', 'Ordre'), 'AR', 'FR', L('المقالات', 'Articles'), L('الحالة', 'État'), ''],
-    rows.map((r) => `<tr><td><input type="number" name="o_${r.id}" value="${r.sort_order}" style="width:70px"></td><td>${esc(r.name_ar)}</td><td>${esc(r.name_fr)}</td><td>${r.n}</td><td>${r.is_active ? '✔' : '✖'}</td><td><a class="btn gh sm" href="/admin/categories/${r.id}">${esc(L('تعديل', 'Modifier'))}</a></td></tr>`))}<button class="btn sm">${esc(L('حفظ الترتيب', 'Enregistrer l’ordre'))}</button></div></form>`;
+<form method="post" action="/admin/categories/order">${K.csrfField(c)}<div class="box">${K.table([L('الترتيب', 'Ordre'), L('الاسم', 'Nom'), L('المقالات', 'Articles'), L('الحالة', 'État'), ''],
+    rows.map((r) => `<tr><td><input type="number" name="o_${r.id}" value="${r.sort_order}" style="width:70px"></td><td>${esc(r.name_ar)}</td><td>${r.n}</td><td>${r.is_active ? '✔' : '✖'}</td><td><a class="btn gh sm" href="/admin/categories/${r.id}">${esc(L('تعديل', 'Modifier'))}</a></td></tr>`))}<button class="btn sm">${esc(L('حفظ الترتيب', 'Enregistrer l’ordre'))}</button></div></form>`;
   res.send(K.shell(c, { title: L('التصنيفات', 'Catégories'), active: 'categories', body }));
 });
 router.post('/categories/order', need('categories.manage'), async (req, res) => {
@@ -47,7 +47,7 @@ async function catForm(req, res, cat, vals, err) {
 <label>SEO ${l === 'ar' ? 'العنوان' : 'Title'}<input name="seo_title_${l}" value="${esc(t(l, 'seo_title'))}" maxlength="120"></label>
 <label>SEO ${l === 'ar' ? 'الوصف' : 'Description'}<input name="seo_description_${l}" value="${esc(t(l, 'seo_description'))}" maxlength="300"></label></div></div>`;
   const body = `${err ? `<div class="flash err">${esc(L(...(K.ERR[err] || K.ERR.invalid)))}</div>` : ''}<form method="post" class="f" action="${cat ? `/admin/categories/${cat.id}` : '/admin/categories'}">${K.csrfField(c)}
-<div class="two">${lp('ar')}${lp('fr')}</div>
+${lp('ar')}
 <div class="box f"><div class="row2">${cat ? '' : `<label>${esc(L('المعرّف (إنجليزي)', 'Identifiant (latin)'))}<input name="key" value="${esc(v('key'))}" maxlength="40" pattern="[a-z0-9_-]+"></label>`}
 <label>${esc(L('اللون (درجة 0-360)', 'Teinte (0-360)'))}<input type="number" name="hue" min="0" max="360" value="${esc(v('hue', cat?.hue ?? 0))}"></label>
 <label>${esc(L('الترتيب', 'Ordre'))}<input type="number" name="sort_order" value="${esc(v('sort_order', cat?.sort_order ?? 99))}"></label></div>
@@ -62,7 +62,7 @@ router.get('/categories/:id', need('categories.manage'), async (req, res, next) 
 async function saveCat(req, res, id) {
   const b = req.body;
   const out = {};
-  for (const l of ['ar', 'fr']) {
+  for (const l of ['ar']) {
     out[l] = { name: text(b[`name_${l}`]).slice(0, 80), slug: slugify(b[`slug_${l}`] || b[`name_${l}`], 80), description: text(b[`description_${l}`]).slice(0, 300), seo_title: text(b[`seo_title_${l}`]).slice(0, 120), seo_description: text(b[`seo_description_${l}`]).slice(0, 300) };
     if (!out[l].name) return { err: 'invalid' };
     const dup = (await db.prepare('SELECT 1 FROM category_translations WHERE lang = ? AND slug = ? AND category_id <> ?').get(l, out[l].slug, id || 0));
@@ -74,10 +74,10 @@ async function saveCat(req, res, id) {
   try {
     (await db.transaction(async () => {
       if (!cid) {
-        const key = slugify(b.key || out.fr.name, 40).replace(/[^a-z0-9_-]/g, '') || 'cat' + Date.now();
+        const key = slugify(b.key || out.ar.name, 40).replace(/[^a-z0-9_-]/g, '') || 'cat' + Date.now();
         cid = (await db.prepare('INSERT INTO categories (key, hue, image_id, sort_order, is_active, show_on_home) VALUES (?,?,?,?,?,?)').run(key, f.hue, f.img, f.sort, f.act, f.home)).lastInsertRowid;
       } else (await db.prepare('UPDATE categories SET hue=?, image_id=?, sort_order=?, is_active=?, show_on_home=? WHERE id=?').run(f.hue, f.img, f.sort, f.act, f.home, cid));
-      for (const l of ['ar', 'fr']) {
+      for (const l of ['ar']) {
         const o = out[l];
         (await db.prepare(`INSERT INTO category_translations (category_id, lang, name, slug, description, seo_title, seo_description) VALUES (?,?,?,?,?,?,?)
           ON CONFLICT(category_id, lang) DO UPDATE SET name=excluded.name, slug=excluded.slug, description=excluded.description, seo_title=excluded.seo_title, seo_description=excluded.seo_description`).run(cid, l, o.name, o.slug, o.description, o.seo_title, o.seo_description));

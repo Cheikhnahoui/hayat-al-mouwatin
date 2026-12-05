@@ -58,8 +58,6 @@ for (const [i, a] of data.articles.entries()) {
   const ins = db.prepare('INSERT INTO article_translations (article_id, lang, title, slug, summary, content, seo_title, seo_description) VALUES (?,?,?,?,?,?,?,?)');
   const sum = (b) => b.split('\n')[0].slice(0, 220);
   (await ins.run(id, 'ar', a.title_ar, slugify(a.title_ar), sum(a.body_ar), para(a.body_ar), '', ''));
-  // demo of "single-language" publishing: the last two opinion pieces are Arabic-only
-  if (!(a.opinion && i >= data.articles.length - 2)) (await ins.run(id, 'fr', a.title_fr, slugify(a.title_fr), sum(a.body_fr), para(a.body_fr), '', ''));
   (await db.prepare("INSERT INTO article_views (article_id, day, views) VALUES (?, date('now'), ?)").run(id, Math.round(a.views / 40)));
 }
 

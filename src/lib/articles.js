@@ -7,7 +7,7 @@ const { notifyUser, notifyPermission } = require('./notify');
 const { audit } = require('./audit');
 
 const TYPES = ['news', 'opinion', 'interview', 'investigation', 'video'];
-const LANGS = ['ar', 'fr'];
+const LANGS = ['ar']; // Arabic-only
 
 class Denied extends Error { constructor(m = 'forbidden') { super(m); this.status = 403; } }
 class Invalid extends Error { constructor(m) { super(m); this.status = 400; } }
@@ -280,7 +280,7 @@ async function restoreRevision(req, id, revId) {
     (await db.prepare(`UPDATE articles SET category_id=?, type=?, image_id=?, attach_image_id=?, video_id=?, cover_kind=?, video_url=?, author_label=?, comments_enabled=?, updated_at=datetime('now') WHERE id=?`)
       .run(m.category_id, m.type, m.image_id ?? null, m.attach_image_id ?? null, m.video_id ?? null, m.cover_kind || (m.image_id ? 'image' : 'none'), m.video_url, m.author_label, m.comments_enabled, id));
     (await db.prepare('DELETE FROM article_translations WHERE article_id = ?').run(id));
-    for (const t of Object.values(s.translations)) {
+    for (const t of Object.values(s.translations).filter((x) => x.lang === 'ar')) {
       (await db.prepare(`INSERT INTO article_translations (article_id, lang, title, slug, summary, content, seo_title, seo_description, is_enabled) VALUES (?,?,?,?,?,?,?,?,?)`)
         .run(id, t.lang, t.title, t.slug, t.summary, rich(t.content), t.seo_title, t.seo_description, t.is_enabled));
     }

@@ -30,7 +30,7 @@ function layout(ctx, page) {
   const nav = [`<a href="/${lang}" class="${page.nav === 'home' ? 'on' : ''}">${esc(t('home'))}</a>`]
     .concat(ctx.cats.map((c) => `<a href="/${lang}/category/${encodeURIComponent(c.slug)}" class="${page.nav === c.slug ? 'on' : ''}">${esc(c.name)}</a>`)).join('');
   const tkChars = ctx.breaking.reduce((n, a) => n + a.title.length, 0);
-  const brk = `<div class="brk" role="region" aria-label="${esc(t('breaking'))}" data-ticker="/${lang}/ticker.json"${ctx.breaking.length ? '' : ' hidden'}><div class="w"><em>${esc(t('breaking'))}</em><div class="t"><span class="tk" style="--dur:${Math.max(20, Math.round(tkChars * 0.3))}s">${ctx.breaking.map((a) => `<a href="/${lang}/article/${a.id}-${encodeURIComponent(a.slug)}">${esc(a.title)}</a>`).join('<i class="sep" aria-hidden="true"></i>')}</span></div></div></div>`;
+  const brk = `<div class="brk" role="region" aria-label="${esc(t('breaking'))}" data-ticker="/${lang}/ticker.json"${ctx.breaking.length ? '' : ' hidden'}><div class="w"><em aria-hidden="true"></em><div class="t"><span class="tk" style="--dur:${Math.max(20, Math.round(tkChars * 0.3))}s">${ctx.breaking.map((a) => `<a href="/${lang}/article/${a.id}-${encodeURIComponent(a.slug)}">${esc(a.title)}</a>`).join('<i class="sep" aria-hidden="true"></i>')}</span></div></div></div>`;
 
   return `<!DOCTYPE html>
 <html lang="${lang}" dir="${t('dir')}"><head><meta charset="utf-8">
@@ -48,6 +48,7 @@ ${page.extraHead || ''}
 <link rel="alternate" type="application/rss+xml" title="${esc(siteName)}" href="/${lang}/feed.xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/arabic.css?v=1">
 <link rel="stylesheet" href="/css/site.css?v=1">
 <link rel="stylesheet" href="/css/theme.css?v=1">
 <style>:root{--red:${safeColor(s.color_primary, '#8b1220')};--red2:${safeColor(s.color_primary_dark, '#6a0d18')}}</style>
@@ -55,7 +56,7 @@ ${page.jsonld ? `<script type="application/ld+json">${JSON.stringify(page.jsonld
 </head><body>
 <a class="skip" href="#main">${esc(t('skip'))}</a>
 <div class="top"><div class="w"><span>${fmtDate(new Date().toISOString().slice(0, 19).replace('T', ' '), lang)}</span><span class="acts">${social.join('')}${langs.length > 1 ? `<a class="langbtn" href="${esc(switchHref)}" hreflang="${other}" lang="${other}">${esc(t('switch_lang'))}</a>` : ''}</span></div></div>
-<header class="hd"><div class="w"><a class="logo" href="/${lang}"><img class="mk" alt="" src="${esc(s.logo)}" width="60" height="60"><span><b>${esc(siteName)}</b><small>${esc(lang === 'ar' ? s.site_name_fr.toUpperCase() : s.site_name_ar)}</small></span></a>
+<header class="hd"><div class="w"><a class="logo" href="/${lang}"><img class="mk" alt="" src="${esc(s.logo)}" width="60" height="60"><span><b>${esc(siteName)}</b></span></a>
 <button class="menu-btn" type="button" aria-expanded="false" aria-controls="mainnav" data-menu>☰ ${esc(t('menu'))}</button>
 <form class="sr" action="/${lang}/search" method="get" role="search"><input name="q" type="search" placeholder="${esc(t('search_ph'))}" aria-label="${esc(t('search'))}" value="${esc(ctx.q || '')}" maxlength="100"><button aria-label="${esc(t('search'))}">⌕</button></form></div></header>
 <nav id="mainnav" aria-label="main"><div class="w">${nav}</div></nav>

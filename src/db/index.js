@@ -57,9 +57,10 @@ async function migrate(log = () => {}) {
   const dir = path.join(__dirname, 'migrations');
   const done = new Set((await prepare('SELECT name FROM _migrations').all()).map((r) => r.name));
   let n = 0;
-  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.sql')).sort()) {
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.sql') || x.endsWith('.js')).sort()) {
     if (done.has(f)) continue;
-    await client.executeMultiple(fs.readFileSync(path.join(dir, f), 'utf8'));
+    if (f.endsWith('.js')) await require(path.join(dir, f))(client); // conditional migrations
+    else await client.executeMultiple(fs.readFileSync(path.join(dir, f), 'utf8'));
     await prepare('INSERT INTO _migrations (name) VALUES (?)').run(f);
     log(`applied ${f}`);
     n++;
