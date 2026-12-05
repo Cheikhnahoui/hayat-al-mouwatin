@@ -30,7 +30,7 @@ module.exports = async (client) => {
     if (!row) {
       const r = await client.execute({ sql: 'INSERT INTO categories (key, hue, sort_order) VALUES (?,?,?)', args: [key, hue, i + 1] });
       const id = Number(r.lastInsertRowid);
-      await client.execute({ sql: "INSERT INTO category_translations (category_id, lang, name, slug, description) VALUES (?, 'ar', ?, ?, ?)", args: [id, name, slug, `آخر أخبار ${name}`] });
+      await client.execute({ sql: "INSERT INTO category_translations (category_id, lang, name, slug, description) VALUES (?, 'ar', ?, ?, ?)", args: [id, name, slug, 'آخر الأخبار المحلية'] });
       row = { id };
     } else {
       await client.execute({ sql: 'UPDATE categories SET sort_order = ? WHERE id = ?', args: [i + 1, row.id] });

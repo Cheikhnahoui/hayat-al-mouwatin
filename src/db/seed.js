@@ -32,7 +32,7 @@ async function seed() {
       for (const [i, c] of CATEGORIES.entries()) {
         const id = (await db.prepare('INSERT INTO categories (key, hue, sort_order) VALUES (?,?,?)').run(c.key, c.hue, i + 1)).lastInsertRowid;
         const t = db.prepare('INSERT INTO category_translations (category_id, lang, name, slug, description) VALUES (?,?,?,?,?)');
-        (await t.run(id, 'ar', c.ar, c.slug_ar, `آخر أخبار ${c.ar}`));
+        (await t.run(id, 'ar', c.ar, c.slug_ar, 'آخر الأخبار المحلية'));
       }
     }
   })());

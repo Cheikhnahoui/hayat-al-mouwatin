@@ -137,7 +137,7 @@ function settingsPage(req, res, err) {
 <div class="box f"><h3>${esc(L('الإعلانات والتعليقات والعاجل', 'Publicité, commentaires, urgent'))}</h3>${chk('ads_enabled', L('تفعيل الإعلانات', 'Activer les publicités'))}${chk('comments_enabled', L('تفعيل التعليقات', 'Activer les commentaires'))}
 <div class="row2"><label>${esc(L('وضع التعليقات', 'Mode des commentaires'))}<select name="comments_mode"><option value="moderated" ${s.comments_mode === 'moderated' ? 'selected' : ''}>${esc(L('مراجعة مسبقة', 'Modération préalable'))}</option><option value="open" ${s.comments_mode === 'open' ? 'selected' : ''}>${esc(L('نشر مباشر', 'Publication directe'))}</option></select></label>${inp('comments_max_links', L('أقصى عدد روابط في التعليق', 'Liens max. par commentaire'), 'type="number" min="0" max="5"')}</div>
 <label>${esc(L('كلمات محظورة (مفصولة بفاصلة)', 'Mots interdits (séparés par des virgules)'))}<input name="comments_banned_words" value="${esc(s.comments_banned_words)}"></label>
-${chk('breaking_enabled', L('تفعيل شريط العاجل', 'Activer le bandeau urgent'))}<div class="row2"><label>${esc(L('مصدر الشريط', 'Source du bandeau'))}<select name="breaking_mode"><option value="flagged" ${s.breaking_mode === 'flagged' ? 'selected' : ''}>${esc(L('الأخبار المعلّمة عاجلاً', 'Articles marqués urgents'))}</option><option value="latest" ${s.breaking_mode === 'latest' ? 'selected' : ''}>${esc(L('أحدث الأخبار', 'Derniers articles'))}</option></select></label>${inp('breaking_count', L('عدد العناصر', 'Nombre d’éléments'), 'type="number" min="1" max="15"')}</div></div>
+${chk('breaking_enabled', L('تفعيل شريط العاجل', 'Activer le bandeau urgent'))}<div class="row2">${inp('breaking_count', L('عدد الأخبار في الشريط (الأحدث تلقائيًا)', 'Nombre d’éléments'), 'type="number" min="1" max="30"')}</div></div>
 <div><button class="btn">${esc(L('حفظ الإعدادات', 'Enregistrer'))}</button></div></form>`;
   res.send(K.shell(c, { title: L('إعدادات الموقع', 'Paramètres du site'), active: 'settings', body }));
 }
@@ -154,9 +154,8 @@ router.post('/settings', need('settings.manage'), (req, res) => {
     out.home_sections = HOME_SECTIONS.map((h) => h[0]).filter((k) => b['sec_' + k]).sort((x, y) => (parseInt(b['ord_' + x], 10) || 99) - (parseInt(b['ord_' + y], 10) || 99)).join(',');
     for (const k of ['ads_enabled', 'comments_enabled', 'breaking_enabled']) out[k] = b[k] ? '1' : '0';
     out.comments_mode = b.comments_mode === 'open' ? 'open' : 'moderated';
-    out.breaking_mode = b.breaking_mode === 'latest' ? 'latest' : 'flagged';
     out.comments_max_links = String(Math.min(5, Math.max(0, parseInt(b.comments_max_links, 10) || 0)));
-    out.breaking_count = String(Math.min(15, Math.max(1, parseInt(b.breaking_count, 10) || 5)));
+    out.breaking_count = String(Math.min(30, Math.max(1, parseInt(b.breaking_count, 10) || 10)));
     if (b.reset_default_cover) out.default_cover = settings.DEFAULTS.default_cover;
     for (const k of ['logo', 'favicon', 'default_cover']) {
       const f = req.files?.[k]?.[0];

@@ -179,3 +179,31 @@ test('upgrade: the generic categories of the first release are replaced by the c
   assert.equal(out.art, 'الأخبار', 'articles of "عامة" moved to الأخبار');
   assert.equal(out.again, 10);
 });
+
+test('ticker: shows every newest article automatically (no flag needed), twice in the markup for an endless loop', async () => {
+  const boss = new Client(); await boss.login('boss');
+  const cat = await db.prepare('SELECT id FROM categories ORDER BY sort_order LIMIT 1').get();
+  for (const t of ['شريط أول', 'شريط ثان', 'شريط ثالث']) {
+    await boss.p('/admin/articles', { title_ar: t, content_ar: '<p>نص</p>', enabled_ar: '1', type: 'news', category_id: String(cat.id), intent: 'publish' });
+    await db.prepare("UPDATE articles SET published_at = datetime('now', ?) WHERE id = (SELECT article_id FROM article_translations WHERE title = ?)").run(`-${4 - (['شريط أول', 'شريط ثان', 'شريط ثالث'].indexOf(t) + 1)} seconds`, t);
+  }
+  const json = JSON.parse((await new Client().get('/ar/ticker.json')).text_);
+  const titles = json.map((x) => x.title);
+  assert.ok(['شريط أول', 'شريط ثان', 'شريط ثالث'].every((t) => titles.includes(t)), 'all three appear');
+  assert.ok(titles.indexOf('شريط ثالث') < titles.indexOf('شريط ثان') && titles.indexOf('شريط ثان') < titles.indexOf('شريط أول'), 'newest first');
+  const html = (await new Client().get('/ar')).text_;
+  assert.equal((html.match(/class="seg"/g) || []).length, 2, 'headlines written twice');
+  assert.ok(!/name="is_breaking"/.test((await boss.get('/admin/articles/new')).text_), 'no manual ticker checkbox');
+});
+
+test('migration 006: ticker count 5 -> 10, automatic category descriptions renamed, custom ones kept', async () => {
+  await db.prepare("INSERT INTO settings (key, value) VALUES ('breaking_count', '5') ON CONFLICT(key) DO UPDATE SET value = '5'").run();
+  const ids = (await db.prepare('SELECT category_id FROM category_translations ORDER BY category_id LIMIT 2').all()).map((r) => r.category_id);
+  await db.prepare("UPDATE category_translations SET description = 'آخر أخبار الأخبار' WHERE category_id = ? AND lang = 'ar'").run(ids[0]);
+  await db.prepare("UPDATE category_translations SET description = 'وصف مخصص' WHERE category_id = ? AND lang = 'ar'").run(ids[1]);
+  await require('../src/db/migrations/006_ticker_and_descriptions.js')(db.client);
+  assert.equal((await db.prepare("SELECT value FROM settings WHERE key = 'breaking_count'").get()).value, '10');
+  const d = async (id) => (await db.prepare("SELECT description FROM category_translations WHERE category_id = ? AND lang = 'ar'").get(id)).description;
+  assert.equal(await d(ids[0]), 'آخر الأخبار المحلية');
+  assert.equal(await d(ids[1]), 'وصف مخصص');
+});
