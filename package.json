@@ -14,7 +14,7 @@
     "seed": "node src/db/seed.js",
     "seed:demo": "node src/db/seed-demo.js",
     "create-admin": "node scripts/create-super-admin.js",
-    "test": "node --test --test-force-exit tests/arabic-only.test.js",
+    "test": "node --test --test-force-exit tests/e2e.test.js",
     "dedupe-articles": "node scripts/dedupe-articles.js"
   },
   "dependencies": {

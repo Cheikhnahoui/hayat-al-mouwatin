@@ -32,6 +32,16 @@ async function home(ctx, ads) {
       const aside = `<aside class="sidebar-stack">${on('popular') && popular.length ? `<div class="box">${C.sectionHead(t('most_read'))}${C.popList(ctx, popular)}</div>` : ''}${on('trending') && trending.length ? `<div class="box">${C.sectionHead(t('trending'))}${C.popList(ctx, trending)}</div>` : ''}${C.adSlot(ctx, ads.sidebar, 'side')}</aside>`;
       return `<div class="w"><div class="cols"><section>${C.sectionHead(t('latest'))}${latest.map((a) => C.row(ctx, a)).join('') || `<p class="empty">${esc(t('no_articles'))}</p>`}</section>${aside}</div></div>`;
     },
+    categories: async () => {
+      let html = '', i = 0;
+      for (const c of ctx.cats.filter((x) => x.show_on_home)) {
+        const l = (await content.list(lang, { where: 'a.category_id = @c', params: { c: c.id }, limit: 4 }));
+        if (!l.length) continue;
+        html += `<div class="w"><section class="sec">${C.sectionHead(c.name, categoryPath(lang, c.slug), t('all_categories'))}<div class="grid">${l.map((a) => C.card(ctx, a)).join('')}</div></section></div>`;
+        if (++i % 3 === 0 && ads.between[(i / 3 - 1) % Math.max(ads.between.length, 1)]) html += `<div class="w">${C.adSlot(ctx, ads.between[(i / 3 - 1) % ads.between.length])}</div>`;
+      }
+      return html;
+    },
     interviews: async () => (await typeSection(ctx, 'interview', t('interviews'))),
     investigations: async () => (await typeSection(ctx, 'investigation', t('investigations'))),
     opinions: async () => {
@@ -76,7 +86,7 @@ async function article(ctx, a, { tags, related, latest, ads, commentsList, flash
   const auth = null; // the author is not shown to visitors
   const showComments = settings.bool('comments_enabled') && a.comments_enabled;
   return `<div class="w"><article class="art">
-${C.typeTag(ctx, a)}
+<span class="tag"><a href="${categoryPath(lang, a.cat_slug)}">${esc(a.cat_name)}</a></span>${C.typeTag(ctx, a)}
 <h1>${esc(a.title)}</h1>
 ${a.summary ? `<p class="lead">${esc(a.summary)}</p>` : ''}
 <div class="meta"><time datetime="${esc(a.published_at)}Z">${fmtDate(a.published_at, lang, true)}</time> · ${content.readingMinutes(a.content)} ${esc(t('min_read'))}</div>
@@ -114,10 +124,14 @@ ${list.map((c) => `<div class="item"><b>${esc(c.author_name)}</b> <span class="m
 function listing(ctx, { head, items, pagerHtml, filters = '' }) {
   return `<div class="w">${head || ''}${filters}${items.length ? `<div class="grid">${items.map((a) => C.card(ctx, a)).join('')}</div>` : `<p class="empty">${esc(ctx.t('no_results'))}</p>`}${pagerHtml || ''}</div>`;
 }
+function categoryHead(ctx, cat, featured) {
+  return `<div class="cat-hd"><h1>${esc(cat.name)}</h1>${cat.description ? `<p>${esc(cat.description)}</p>` : ''}</div>${featured ? `<div class="hero" style="grid-template-columns:1fr">${C.hero(ctx, featured, true)}</div>` : ''}`;
+}
 function searchFilters(ctx, f) {
   const { lang, t } = ctx;
   return `<form class="filters" method="get" action="/${lang}/search" role="search">
 <label>${esc(t('search'))}<input name="q" value="${esc(f.q)}" maxlength="100"></label>
+<label>${esc(t('category'))}<select name="category"><option value="">${esc(t('all_categories'))}</option>${ctx.cats.map((c) => `<option value="${c.id}" ${+f.category === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
 <label>${esc(t('from_date'))}<input type="date" name="from" value="${esc(f.from)}"></label>
 <label>${esc(t('to_date'))}<input type="date" name="to" value="${esc(f.to)}"></label>
 <button class="btn">${esc(t('filter'))}</button></form>`;
@@ -138,4 +152,4 @@ function notAvailable(ctx, a, otherLang, otherSlug) {
 const notFound = (ctx) => `<div class="w"><div class="empty"><h1>404</h1><h2>${esc(ctx.t('not_found'))}</h2><p>${esc(ctx.t('not_found_body'))}</p><a class="btn" href="/${ctx.lang}">${esc(ctx.t('back_home'))}</a></div></div>`;
 const serverError = (ctx) => `<div class="w"><div class="empty"><h1>500</h1><h2>${esc(ctx.t('error'))}</h2><a class="btn" href="/${ctx.lang}">${esc(ctx.t('back_home'))}</a></div></div>`;
 
-module.exports = { home, article, listing, searchFilters, authorPage, notAvailable, notFound, serverError };
+module.exports = { home, article, listing, categoryHead, searchFilters, authorPage, notAvailable, notFound, serverError };

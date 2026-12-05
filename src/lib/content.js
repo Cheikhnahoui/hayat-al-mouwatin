@@ -7,12 +7,15 @@ const { stripTags } = require('./sanitize');
 const PUBLISHED = `a.status = 'published' AND a.published_at <= datetime('now')`;
 
 const BASE = `
-  SELECT a.id, a.type, a.featured_slot, a.is_breaking, a.video_url, a.cover_kind, a.attach_image_id, a.video_id, (a.video_id IS NOT NULL OR a.video_url <> '') AS has_video, a.view_count, a.published_at, a.updated_at, a.author_label, a.comments_enabled,
+  SELECT a.id, a.type, a.featured_slot, a.is_breaking, a.video_url, a.cover_kind, a.attach_image_id, a.video_id, (a.video_id IS NOT NULL OR a.video_url <> '') AS has_video, a.view_count, a.published_at, a.updated_at, a.author_label, a.comments_enabled, a.category_id,
          t.title, t.slug, t.summary, t.seo_title, t.seo_description,
+         c.key AS cat_key, c.hue AS cat_hue, ct.name AS cat_name, ct.slug AS cat_slug,
          u.id AS author_id, u.name_ar AS au_ar, u.name_fr AS au_fr,
          m.file AS img_file, m.thumb AS img_thumb, m.medium AS img_medium, m.width AS img_w, m.height AS img_h, m.alt_ar, m.alt_fr, m.caption_ar, m.caption_fr
   FROM articles a
   JOIN article_translations t ON t.article_id = a.id AND t.lang = @lang AND t.is_enabled = 1 AND t.title <> '' AND t.content <> ''
+  JOIN categories c ON c.id = a.category_id AND c.is_active = 1
+  JOIN category_translations ct ON ct.category_id = c.id AND ct.lang = @lang
   LEFT JOIN users u ON u.id = a.author_id
   LEFT JOIN media m ON m.id = a.image_id`;
 
@@ -31,11 +34,27 @@ async function list(lang, { where = '', params = {}, order = 'a.published_at DES
 async function count(lang, { where = '', params = {} } = {}) {
   const sql = `SELECT COUNT(*) n FROM articles a
     JOIN article_translations t ON t.article_id = a.id AND t.lang = @lang AND t.is_enabled = 1 AND t.title <> '' AND t.content <> ''
+    JOIN categories c ON c.id = a.category_id AND c.is_active = 1
+    JOIN category_translations ct ON ct.category_id = c.id AND ct.lang = @lang
     LEFT JOIN users u ON u.id = a.author_id
     WHERE ${PUBLISHED} ${where ? 'AND ' + where : ''}`;
   return (await db.prepare(sql).get({ lang, ...params })).n;
 }
 
+async function categories(lang, { onlyActive = true } = {}) {
+  return (await db.prepare(`
+    SELECT c.id, c.key, c.hue, c.sort_order, c.show_on_home, c.image_id, ct.name, ct.slug, ct.description, ct.seo_title, ct.seo_description,
+           (SELECT file FROM media WHERE id = c.image_id) AS img_file
+    FROM categories c JOIN category_translations ct ON ct.category_id = c.id AND ct.lang = ?
+    ${onlyActive ? 'WHERE c.is_active = 1' : ''} ORDER BY c.sort_order, c.id`).all(lang));
+}
+async function categoryBySlug(lang, slug) {
+  return (await db.prepare(`
+    SELECT c.id, c.key, c.hue, c.image_id, ct.name, ct.slug, ct.description, ct.seo_title, ct.seo_description
+    FROM categories c JOIN category_translations ct ON ct.category_id = c.id AND ct.lang = ?
+    WHERE c.is_active = 1 AND ct.slug = ?`).get(lang, slug));
+}
+const categorySlugs = async (id) => Object.fromEntries((await db.prepare('SELECT lang, slug FROM category_translations WHERE category_id = ?').all(id)).map((r) => [r.lang, r.slug]));
 
 async function getArticle(id, lang) {
   const r = (await db.prepare(`${BASE.replace('SELECT a.id,', 'SELECT t.content, vm.file AS video_file, vm.mime AS video_mime, COALESCE(pm.medium, pm.file) AS poster_src, a.id,')}
@@ -65,7 +84,7 @@ async function related(lang, art, n = 4) {
     : [];
   if (byTag.length >= n) return byTag;
   const have = [art.id, ...byTag.map((x) => x.id)];
-  const more = (await list(lang, { where: `a.id NOT IN (${have.join(',')})`, limit: n - byTag.length }));
+  const more = (await list(lang, { where: `a.category_id = @cat AND a.id NOT IN (${have.join(',')})`, params: { cat: art.category_id }, limit: n - byTag.length }));
   return [...byTag, ...more];
 }
 
@@ -88,13 +107,14 @@ async function breaking(lang) {
 
 // Search: title, summary, content, category name, author name; filters: category, date range, author
 function likeEsc(s) { return '%' + String(s).replace(/[\\%_]/g, (c) => '\\' + c) + '%'; }
-async function search(lang, { q = '', from = '', to = '', author = 0, tag = 0, page = 1, per = 12 }) {
+async function search(lang, { q = '', category = 0, from = '', to = '', author = 0, tag = 0, page = 1, per = 12 }) {
   const w = [], p = {};
   if (q) {
-    w.push(`(t.title LIKE @q ESCAPE '\\' OR t.summary LIKE @q ESCAPE '\\' OR t.content LIKE @q ESCAPE '\\'
+    w.push(`(t.title LIKE @q ESCAPE '\\' OR t.summary LIKE @q ESCAPE '\\' OR t.content LIKE @q ESCAPE '\\' OR ct.name LIKE @q ESCAPE '\\'
       OR u.name_ar LIKE @q ESCAPE '\\' OR u.name_fr LIKE @q ESCAPE '\\' OR a.author_label LIKE @q ESCAPE '\\')`);
     p.q = likeEsc(q);
   }
+  if (category) { w.push('a.category_id = @cat'); p.cat = category; }
   if (author) { w.push('a.author_id = @au'); p.au = author; }
   if (tag) { w.push('a.id IN (SELECT article_id FROM article_tags WHERE tag_id = @tag)'); p.tag = tag; }
   if (/^\d{4}-\d{2}-\d{2}$/.test(from)) { w.push(`date(a.published_at) >= @from`); p.from = from; }
@@ -122,4 +142,4 @@ async function countView(articleId, visitorKey) {
 
 async function author(id) { return (await db.prepare('SELECT id, name_ar, name_fr, bio_ar, bio_fr, avatar FROM users WHERE id = ? AND is_active = 1').get(id)); }
 
-module.exports = { list, count, getArticle, availableLangs, articleExists, tagsFor, tagBySlug, related, mostRead, trending, breaking, search, readingMinutes, countView, author, PUBLISHED };
+module.exports = { list, count, categories, categoryBySlug, categorySlugs, getArticle, availableLangs, articleExists, tagsFor, tagBySlug, related, mostRead, trending, breaking, search, readingMinutes, countView, author, PUBLISHED };

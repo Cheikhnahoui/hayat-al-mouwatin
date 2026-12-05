@@ -7,6 +7,7 @@ const { notifyPermission } = require('./notify');
 const PLACEMENTS = {
   home_top: { ar: 'الرئيسية – شريط علوي', fr: 'Accueil – bannière haute', size: '970×120' },
   home_sidebar: { ar: 'الرئيسية – الشريط الجانبي', fr: 'Accueil – colonne latérale', size: '300×250' },
+  home_between: { ar: 'الرئيسية – بين الأقسام', fr: 'Accueil – entre les sections', size: '970×120' },
   article_inline: { ar: 'داخل صفحة المقال', fr: 'Dans la page article', size: '728×120' },
   article_below: { ar: 'أسفل المقال', fr: 'Sous l’article', size: '728×120' },
   footer: { ar: 'التذييل', fr: 'Pied de page', size: '970×90' },
