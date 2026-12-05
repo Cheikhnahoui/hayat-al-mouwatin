@@ -45,12 +45,6 @@ router.get('/sitemap.xml', async (req, res) => {
   const urls = [];
   const alt = (map) => Object.entries(map).map(([l, p]) => `<xhtml:link rel="alternate" hreflang="${l}" href="${esc(abs(p))}"/>`).join('');
   for (const l of langs) urls.push({ loc: `/${l}`, alt: alt(Object.fromEntries(langs.map((x) => [x, `/${x}`]))), pr: '1.0' });
-  const cats = (await db.prepare('SELECT id FROM categories WHERE is_active = 1').all());
-  for (const c of cats) {
-    const s = (await content.categorySlugs(c.id));
-    const map = Object.fromEntries(langs.filter((l) => s[l]).map((l) => [l, categoryPath(l, s[l])]));
-    for (const l of Object.keys(map)) urls.push({ loc: map[l], alt: alt(map), pr: '0.6' });
-  }
   // one query for every translation (one query per article means thousands of round-trips on Turso)
   const trs = (await db.prepare(`SELECT a.id, a.updated_at, t.lang, t.slug FROM articles a JOIN article_translations t ON t.article_id = a.id AND t.is_enabled = 1 AND t.title <> '' AND t.content <> '' WHERE ${content.PUBLISHED} ORDER BY a.published_at DESC, a.id DESC LIMIT 10000`).all());
   const byArt = new Map();
@@ -73,7 +67,7 @@ router.use('/:lang', async (req, res, next) => {
   const base = '/' + lang;
   const ctx = {
     lang, t, path: req.path === '/' ? base : base + req.path.replace(/\/$/, ''), q: '',
-    cats: (await content.categories(lang)), breaking: (await content.breaking(lang)),
+    breaking: (await content.breaking(lang)),
     swap: (to) => (req.originalUrl.replace(/^\/(ar|fr)(?=\/|$|\?)/, '/' + to)),
   };
   // pick banner ads only for pages that show them
@@ -96,7 +90,6 @@ L.get('/', async (req, res) => {
   const secs = settings.get('home_sections').split(',');
   const adsCtx = {
     sidebar: secs.includes('latest') ? (await ads.pick('home_sidebar', { isBot: isBot(req) })) : null,
-    between: secs.includes('categories') ? [(await ads.pick('home_between', { isBot: isBot(req) }))].filter(Boolean) : [],
   };
   res.page({ body: (await P.home(ctx, adsCtx)), nav: 'home', alternates: { ar: '/ar', fr: '/fr' }, canonical: '/' + ctx.lang,
     jsonld: { '@context': 'https://schema.org', '@type': 'WebSite', name: ctx.lang === 'ar' ? settings.get('site_name_ar') : settings.get('site_name_fr'), url: abs('/' + ctx.lang), inLanguage: ctx.lang,
@@ -134,14 +127,14 @@ L.get('/article/:slugid', async (req, res, next) => {
     headline: (a.seo_title || a.title).slice(0, 110), description: desc, inLanguage: lang,
     image: [abs(img || settings.get('seo_default_image') || '/img/logo.png')],
     datePublished: a.published_at.replace(' ', 'T') + 'Z', dateModified: (a.updated_at || a.published_at).replace(' ', 'T') + 'Z',
-    articleSection: a.cat_name, keywords: tags.map((x) => x.name).join(', ') || undefined,
+    keywords: tags.map((x) => x.name).join(', ') || undefined,
     author: [{ '@type': 'Organization', name: siteName }],
     publisher: { '@type': 'Organization', name: siteName, logo: { '@type': 'ImageObject', url: abs(settings.get('logo')) } },
   };
   res.page({
-    title: a.seo_title || a.title, description: desc, canonical, alternates, image: img, type: 'article', jsonld, nav: a.cat_slug,
+    title: a.seo_title || a.title, description: desc, canonical, alternates, image: img, type: 'article', jsonld,
     switchTo: alternates[other] || `/${other}/article/${id}`,
-    extraHead: `<meta property="article:published_time" content="${esc(jsonld.datePublished)}"><meta property="article:section" content="${esc(a.cat_name)}">`,
+    extraHead: `<meta property="article:published_time" content="${esc(jsonld.datePublished)}">`,
     body: (await P.article(ctx, a, { tags, ads: adv, related: (await content.related(lang, a, 4)), latest: (await content.list(lang, { where: 'a.id <> @id', params: { id }, limit: 5 })),
       commentsList: (await comments.forArticle(id)), flash, formToken: `${ts}.${hmac('ft' + ts)}` })),
   });
@@ -165,25 +158,6 @@ L.post('/comments/:id/report', express.urlencoded({ extended: false, limit: '2kb
   (await comments.report(parseInt(req.params.id, 10)));
   const back = String(req.body.back || '');
   res.redirect(303, (back.startsWith(`/${req.ctx.lang}/article/`) ? back : `/${req.ctx.lang}`) + '?c=reported#comments');
-});
-
-L.get('/category/:slug', async (req, res, next) => {
-  const { ctx } = req, { lang } = ctx;
-  const cat = (await content.categoryBySlug(lang, req.params.slug));
-  if (!cat) return next();
-  const pg = page(req);
-  const where = 'a.category_id = @c', params = { c: cat.id };
-  const total = (await content.count(lang, { where, params }));
-  const pages = Math.max(1, Math.ceil(total / PER_PAGE));
-  const featured = pg === 1 ? (await content.list(lang, { where, params, limit: 1 }))[0] : null;
-  // page 1 shows the featured article + (PER_PAGE - 1) others, so page 2 (offset PER_PAGE) does not repeat one
-  const items = (await content.list(lang, { where: where + (featured ? ' AND a.id <> @f' : ''), params: { ...params, f: featured?.id }, limit: featured ? PER_PAGE - 1 : PER_PAGE, offset: (pg - 1) * PER_PAGE }));
-  const slugs = (await content.categorySlugs(cat.id));
-  const alternates = Object.fromEntries(settings.langs().filter((l) => slugs[l]).map((l) => [l, categoryPath(l, slugs[l])]));
-  res.page({
-    title: cat.seo_title || cat.name, description: cat.seo_description || cat.description, nav: cat.slug, alternates, canonical: categoryPath(lang, cat.slug) + (pg > 1 ? `?page=${pg}` : ''),
-    body: P.listing(ctx, { head: P.categoryHead(ctx, cat, featured), items, pagerHtml: require('../views/public/components').pager(categoryPath(lang, cat.slug), pg, pages, ctx) }),
-  });
 });
 
 L.get('/tag/:slug', async (req, res, next) => {
