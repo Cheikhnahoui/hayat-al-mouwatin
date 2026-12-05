@@ -57,7 +57,7 @@ router.get('/', async (req, res) => {
   const body = `<div class="bar">${req.can('articles.create') ? `<a class="btn" href="/admin/articles/new">+ ${esc(L('مقال جديد', 'Nouvel article'))}</a>` : ''}${tabs}</div>
 <form class="bar" method="get"><input type="hidden" name="status" value="${esc(status)}"><input name="q" value="${esc(q)}" placeholder="${esc(L('بحث في العناوين…', 'Rechercher un titre…'))}"><select name="category"><option value="">${esc(L('كل التصنيفات', 'Toutes catégories'))}</option>${cats.map((x) => `<option value="${x.id}" ${x.id === cat ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select><button class="btn sm">${esc(L('تصفية', 'Filtrer'))}</button></form>
 ${K.table([L('العنوان', 'Titre'), L('الحالة', 'Statut'), L('التصنيف', 'Catégorie'), L('الكاتب', 'Auteur'), L('المشاهدات', 'Vues'), L('آخر تعديل', 'Modifié')],
-    rows.map((r) => `<tr><td data-l="${esc(L('العنوان', 'Titre'))}"><a href="/admin/articles/${r.id}"><b>${esc(r.t_here || r.t_any || '#' + r.id)}</b></a>${r.featured_slot ? ` <span class="badge">★</span>` : ''}${r.is_breaking ? ` <span class="badge st-rejected">${esc(L('عاجل', 'Urgent'))}</span>` : ''}</td><td>${K.badge(c, r.status)}</td><td>${esc(r.cat_name)}</td><td>${esc(lang === 'ar' ? r.au_ar || r.au_fr : r.au_fr || r.au_ar)}</td><td>${num(r.view_count, lang)}</td><td>${K.dt(c, r.updated_at)}</td></tr>`)).replace('<table>', '<table class="resp">')}
+    rows.map((r) => `<tr><td data-l="${esc(L('العنوان', 'Titre'))}"><a href="/admin/articles/${r.id}"><b>${esc(r.t_here || r.t_any || '#' + r.id)}</b></a>${r.featured_slot ? ` <span class="badge">★</span>` : ''}</td><td>${K.badge(c, r.status)}</td><td>${esc(r.cat_name)}</td><td>${esc(lang === 'ar' ? r.au_ar || r.au_fr : r.au_fr || r.au_ar)}</td><td>${num(r.view_count, lang)}</td><td>${K.dt(c, r.updated_at)}</td></tr>`)).replace('<table>', '<table class="resp">')}
 <div class="pager">${page > 1 ? `<a href="${qs(page - 1)}">‹</a>` : ''}<span class="cur">${page} / ${pages}</span>${page < pages ? `<a href="${qs(page + 1)}">›</a>` : ''}</div>`;
   res.send(K.shell(c, { title: L('المقالات', 'Articles'), active: 'articles', body }));
 });
@@ -123,7 +123,6 @@ ${req.can('articles.schedule') || req.can('articles.publish') ? `<label>${esc(L(
 ${editable ? `<label class="btn gh" style="cursor:pointer">+ ${esc(L('رفع صورة أو فيديو', 'Importer une image ou une vidéo'))}<input type="file" accept="image/*,video/*" hidden multiple data-media-file></label> <span class="meta-line" data-media-status role="status"></span>` : ''}
 ${art ? `<p class="meta-line">${esc(COVER_NOTE[art.cover_kind] || COVER_NOTE.none)}</p>` : ''}
 </div>
-<label class="chk"><input type="checkbox" name="is_breaking" value="1" ${(values ? values.is_breaking === '1' : art ? art.is_breaking : false) ? 'checked' : ''} ${dis}> ${esc(L('إظهار في شريط الأخبار المتحرك', 'Afficher dans le bandeau défilant'))}</label>
 <label class="chk"><input type="checkbox" name="comments_enabled" value="1" ${(values ? values.comments_enabled === '1' : art ? art.comments_enabled : true) ? 'checked' : ''} ${dis}> ${esc(L('السماح بالتعليقات', 'Autoriser les commentaires'))}</label></div>
 ${buttons}</form>
 `;
@@ -145,7 +144,7 @@ ${buttons}</form>
     if (req.can('articles.delete') || (art.author_id === req.user.id && s === 'draft' && req.can('articles.edit_own'))) a.push(act('delete', L('حذف', 'Supprimer'), 'btn dg', '', L('حذف المقال نهائياً؟', 'Supprimer définitivement ?')));
     let feat = '';
     if (req.can('articles.feature') && s === 'published') {
-      feat = `<form method="post" action="/admin/articles/${art.id}/feature" class="f box">${K.csrfField(c)}<h3>${esc(L('الواجهة', 'Mise en avant'))}</h3><label>${esc(L('موقع الظهور', 'Emplacement'))}<select name="slot"><option value="">${esc(L('بدون', 'Aucun'))}</option><option value="main" ${art.featured_slot === 'main' ? 'selected' : ''}>${esc(L('الخبر الرئيسي', 'Titre principal'))}</option><option value="secondary" ${art.featured_slot === 'secondary' ? 'selected' : ''}>${esc(L('خبر ثانوي', 'Secondaire'))}</option></select></label><label class="chk"><input type="checkbox" name="breaking" value="1" ${art.is_breaking ? 'checked' : ''}> ${esc(L('شريط العاجل', 'Bandeau urgent'))}</label><button class="btn sm">${esc(L('تطبيق', 'Appliquer'))}</button></form>`;
+      feat = `<form method="post" action="/admin/articles/${art.id}/feature" class="f box">${K.csrfField(c)}<h3>${esc(L('الواجهة', 'Mise en avant'))}</h3><label>${esc(L('موقع الظهور', 'Emplacement'))}<select name="slot"><option value="">${esc(L('بدون', 'Aucun'))}</option><option value="main" ${art.featured_slot === 'main' ? 'selected' : ''}>${esc(L('الخبر الرئيسي', 'Titre principal'))}</option><option value="secondary" ${art.featured_slot === 'secondary' ? 'selected' : ''}>${esc(L('خبر ثانوي', 'Secondaire'))}</option></select></label><button class="btn sm">${esc(L('تطبيق', 'Appliquer'))}</button></form>`;
     }
     const first = (await db.prepare("SELECT lang, slug FROM article_translations WHERE article_id = ? ORDER BY lang LIMIT 1").get(art.id));
     const live = s === 'published' ? (await content.availableLangs(art.id)) : null;

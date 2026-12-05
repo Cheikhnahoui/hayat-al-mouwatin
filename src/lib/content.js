@@ -100,9 +100,9 @@ async function trending(lang, limit = 5) {
 }
 async function breaking(lang) {
   if (!settings.bool('breaking_enabled')) return [];
-  const n = Math.min(Math.max(parseInt(settings.get('breaking_count'), 10) || 5, 1), 15);
-  const flagged = settings.get('breaking_mode') === 'flagged';
-  return (await list(lang, { where: flagged ? 'a.is_breaking = 1' : '1=1', limit: n }));
+  // the ticker always shows the newest published articles (no manual flag any more)
+  const n = Math.min(Math.max(parseInt(settings.get('breaking_count'), 10) || 10, 1), 30);
+  return (await list(lang, { limit: n }));
 }
 
 // Search: title, summary, content, category name, author name; filters: category, date range, author

@@ -23,8 +23,7 @@ const DEFAULTS = {
   comments_max_links: '1',
   comments_banned_words: '',
   breaking_enabled: '1',
-  breaking_count: '5',
-  breaking_mode: 'flagged',     // flagged = only breaking-flagged articles, latest = newest articles
+  breaking_count: '10',
 };
 const EDITABLE = Object.keys(DEFAULTS);
 

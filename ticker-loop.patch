@@ -1,0 +1,254 @@
+diff --git a/public/css/arabic.css b/public/css/arabic.css
+index d2519b1..a2ab587 100644
+--- a/public/css/arabic.css
++++ b/public/css/arabic.css
+@@ -1,5 +1,5 @@
+ /* Arabic-only site: ticker badge is just the pulsing dot, and the ticker scrolls left -> right (RTL). */
+ .brk em{padding:0 18px}
+-@keyframes tkl{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
++@keyframes tkl{from{transform:translateX(0)}to{transform:translateX(50%)}}
+ [dir=rtl] .brk .t .tk{animation-name:tkl}
+ @media (prefers-reduced-motion:reduce){[dir=rtl] .brk .t .tk{animation:none}}
+diff --git a/public/css/theme.css b/public/css/theme.css
+index ca5ece4..afd4794 100644
+--- a/public/css/theme.css
++++ b/public/css/theme.css
+@@ -191,11 +191,12 @@ footer small{border-color:rgba(255,255,255,.14)}
+ .brk em{flex:none;display:flex;align-items:center;gap:8px;font-size:14px;letter-spacing:.2px}
+ .brk em::before{content:"";width:8px;height:8px;border-radius:50%;background:#fff;animation:tkpulse 1.6s ease-in-out infinite}
+ .brk .t{position:relative;overflow:hidden;flex:1;min-width:0;display:flex;align-items:center;-webkit-mask-image:linear-gradient(to right,transparent,#000 26px,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(to right,transparent,#000 26px,#000 calc(100% - 26px),transparent)}
+-.brk .t .tk{display:inline-block;min-width:100%;white-space:nowrap;padding:9px 0;color:#fff;font-size:15px;font-weight:700;animation:tkr var(--dur,30s) linear infinite;will-change:transform}
++.brk .t .tk{display:flex;flex:none;width:max-content;white-space:nowrap;padding:9px 0;color:#fff;font-size:15px;font-weight:700;animation:tkr var(--dur,30s) linear infinite;will-change:transform}
+ .brk .t:hover .tk,.brk .t:focus-within .tk{animation-play-state:paused}
+ .brk .tk a{color:#fff}.brk .tk a:hover,.brk .tk a:focus-visible{color:#ffd9dd;text-decoration:underline}
+ .brk .tk .sep{display:inline-block;width:8px;height:8px;margin-inline:24px;background:var(--red);border-radius:1px;transform:rotate(45deg);vertical-align:middle;box-shadow:0 0 0 2px rgba(255,255,255,.2)}
+-@keyframes tkr{from{transform:translateX(100%)}to{transform:translateX(-100%)}}
++.brk .tk .seg{display:flex;align-items:center;flex:none;min-width:100vw}
++@keyframes tkr{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+ @keyframes tkpulse{0%,100%{opacity:1}50%{opacity:.35}}
+-@media (max-width:860px){.brk .t{overflow:hidden}.brk .t .tk{animation:tkr var(--dur,30s) linear infinite;display:inline-block;font-size:14px}.brk em{padding:0 12px;font-size:13px}}
+-@media (prefers-reduced-motion:reduce){.brk .t .tk{animation:none}.brk .t{overflow-x:auto;-webkit-mask-image:none;mask-image:none}.brk em::before{animation:none}}
++@media (max-width:860px){.brk .t{overflow:hidden}.brk .t .tk{animation:tkr var(--dur,30s) linear infinite;display:flex;font-size:14px}.brk em{padding:0 12px;font-size:13px}}
++@media (prefers-reduced-motion:reduce){.brk .t .tk{animation:none}.brk .tk .seg[aria-hidden]{display:none}.brk .tk .seg{min-width:0}.brk .t{overflow-x:auto;-webkit-mask-image:none;mask-image:none}.brk em::before{animation:none}}
+diff --git a/public/js/site.js b/public/js/site.js
+index ab6ce0f..6d8ddc3 100644
+--- a/public/js/site.js
++++ b/public/js/site.js
+@@ -20,7 +20,7 @@
+   if (!bar) return;
+   var track = bar.querySelector('.tk'), url = bar.getAttribute('data-ticker');
+   function sigOf(items) { return items.map(function (i) { return i.url + '|' + i.title; }).join('\n'); }
+-  var cur = sigOf([].slice.call(track.querySelectorAll('a')).map(function (a) { return { url: a.getAttribute('href'), title: a.textContent }; }));
++  var cur = sigOf([].slice.call(track.querySelectorAll('.seg:first-child a')).map(function (a) { return { url: a.getAttribute('href'), title: a.textContent }; }));
+   function render(items) {
+     items = items.filter(function (i) { return i && typeof i.title === 'string' && typeof i.url === 'string' && i.url.charAt(0) === '/'; });
+     var s = sigOf(items);
+@@ -29,11 +29,17 @@
+     if (!items.length) { bar.hidden = true; return; }
+     while (track.firstChild) track.removeChild(track.firstChild);
+     var chars = 0;
+-    items.forEach(function (it, i) {
+-      if (i) { var sep = document.createElement('i'); sep.className = 'sep'; sep.setAttribute('aria-hidden', 'true'); track.appendChild(sep); }
+-      var a = document.createElement('a'); a.href = it.url; a.textContent = it.title; track.appendChild(a);
+-      chars += it.title.length;
+-    });
++    // two identical segments: the second one takes over exactly where the first started (endless loop)
++    for (var k = 0; k < 2; k++) {
++      var seg = document.createElement('span'); seg.className = 'seg';
++      if (k) seg.setAttribute('aria-hidden', 'true');
++      items.forEach(function (it) {
++        var a = document.createElement('a'); a.href = it.url; a.textContent = it.title; if (k) a.tabIndex = -1; seg.appendChild(a);
++        var sep = document.createElement('i'); sep.className = 'sep'; sep.setAttribute('aria-hidden', 'true'); seg.appendChild(sep);
++        if (!k) chars += it.title.length;
++      });
++      track.appendChild(seg);
++    }
+     track.style.setProperty('--dur', Math.max(20, Math.round(chars * 0.3)) + 's');
+     bar.hidden = false;
+   }
+diff --git a/src/db/migrations/005_client_categories.js b/src/db/migrations/005_client_categories.js
+index ade9d13..2327e9d 100644
+--- a/src/db/migrations/005_client_categories.js
++++ b/src/db/migrations/005_client_categories.js
+@@ -30,7 +30,7 @@ module.exports = async (client) => {
+     if (!row) {
+       const r = await client.execute({ sql: 'INSERT INTO categories (key, hue, sort_order) VALUES (?,?,?)', args: [key, hue, i + 1] });
+       const id = Number(r.lastInsertRowid);
+-      await client.execute({ sql: "INSERT INTO category_translations (category_id, lang, name, slug, description) VALUES (?, 'ar', ?, ?, ?)", args: [id, name, slug, `آخر أخبار ${name}`] });
++      await client.execute({ sql: "INSERT INTO category_translations (category_id, lang, name, slug, description) VALUES (?, 'ar', ?, ?, ?)", args: [id, name, slug, 'آخر الأخبار المحلية'] });
+       row = { id };
+     } else {
+       await client.execute({ sql: 'UPDATE categories SET sort_order = ? WHERE id = ?', args: [i + 1, row.id] });
+diff --git a/src/db/migrations/006_ticker_and_descriptions.js b/src/db/migrations/006_ticker_and_descriptions.js
+new file mode 100644
+index 0000000..c64a6da
+--- /dev/null
++++ b/src/db/migrations/006_ticker_and_descriptions.js
+@@ -0,0 +1,16 @@
++'use strict';
++// 1. The news ticker now always shows the newest articles: raise the stored default count from 5 to 10
++//    (a count the admin changed on purpose is kept).
++// 2. Category descriptions that were generated automatically ("آخر أخبار <category>") become "آخر الأخبار المحلية".
++//    Descriptions edited by hand are left alone.
++module.exports = async (client) => {
++  const q = async (sql, args = []) => (await client.execute({ sql, args })).rows;
++  const cnt = (await q("SELECT value FROM settings WHERE key = 'breaking_count'"))[0];
++  if (!cnt || cnt.value === '5' || cnt.value === '') {
++    await client.execute({ sql: "INSERT INTO settings (key, value) VALUES ('breaking_count', '10') ON CONFLICT(key) DO UPDATE SET value = excluded.value", args: [] });
++  }
++  const hasTable = (await q("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'category_translations'")).length > 0;
++  if (hasTable) {
++    await client.execute({ sql: "UPDATE category_translations SET description = 'آخر الأخبار المحلية' WHERE lang = 'ar' AND (description LIKE 'آخر أخبار %' OR description = '')", args: [] });
++  }
++};
+diff --git a/src/db/seed.js b/src/db/seed.js
+index e1ae0a6..f449ae9 100644
+--- a/src/db/seed.js
++++ b/src/db/seed.js
+@@ -32,7 +32,7 @@ async function seed() {
+       for (const [i, c] of CATEGORIES.entries()) {
+         const id = (await db.prepare('INSERT INTO categories (key, hue, sort_order) VALUES (?,?,?)').run(c.key, c.hue, i + 1)).lastInsertRowid;
+         const t = db.prepare('INSERT INTO category_translations (category_id, lang, name, slug, description) VALUES (?,?,?,?,?)');
+-        (await t.run(id, 'ar', c.ar, c.slug_ar, `آخر أخبار ${c.ar}`));
++        (await t.run(id, 'ar', c.ar, c.slug_ar, 'آخر الأخبار المحلية'));
+       }
+     }
+   })());
+diff --git a/src/lib/content.js b/src/lib/content.js
+index ae8b48e..2afeb22 100644
+--- a/src/lib/content.js
++++ b/src/lib/content.js
+@@ -100,9 +100,9 @@ async function trending(lang, limit = 5) {
+ }
+ async function breaking(lang) {
+   if (!settings.bool('breaking_enabled')) return [];
+-  const n = Math.min(Math.max(parseInt(settings.get('breaking_count'), 10) || 5, 1), 15);
+-  const flagged = settings.get('breaking_mode') === 'flagged';
+-  return (await list(lang, { where: flagged ? 'a.is_breaking = 1' : '1=1', limit: n }));
++  // the ticker always shows the newest published articles (no manual flag any more)
++  const n = Math.min(Math.max(parseInt(settings.get('breaking_count'), 10) || 10, 1), 30);
++  return (await list(lang, { limit: n }));
+ }
+ 
+ // Search: title, summary, content, category name, author name; filters: category, date range, author
+diff --git a/src/lib/settings.js b/src/lib/settings.js
+index df727f6..a85f8be 100644
+--- a/src/lib/settings.js
++++ b/src/lib/settings.js
+@@ -23,8 +23,7 @@ const DEFAULTS = {
+   comments_max_links: '1',
+   comments_banned_words: '',
+   breaking_enabled: '1',
+-  breaking_count: '5',
+-  breaking_mode: 'flagged',     // flagged = only breaking-flagged articles, latest = newest articles
++  breaking_count: '10',
+ };
+ const EDITABLE = Object.keys(DEFAULTS);
+ 
+diff --git a/src/routes/admin/articles.js b/src/routes/admin/articles.js
+index e90d727..479d17c 100644
+--- a/src/routes/admin/articles.js
++++ b/src/routes/admin/articles.js
+@@ -57,7 +57,7 @@ router.get('/', async (req, res) => {
+   const body = `<div class="bar">${req.can('articles.create') ? `<a class="btn" href="/admin/articles/new">+ ${esc(L('مقال جديد', 'Nouvel article'))}</a>` : ''}${tabs}</div>
+ <form class="bar" method="get"><input type="hidden" name="status" value="${esc(status)}"><input name="q" value="${esc(q)}" placeholder="${esc(L('بحث في العناوين…', 'Rechercher un titre…'))}"><select name="category"><option value="">${esc(L('كل التصنيفات', 'Toutes catégories'))}</option>${cats.map((x) => `<option value="${x.id}" ${x.id === cat ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select><button class="btn sm">${esc(L('تصفية', 'Filtrer'))}</button></form>
+ ${K.table([L('العنوان', 'Titre'), L('الحالة', 'Statut'), L('التصنيف', 'Catégorie'), L('الكاتب', 'Auteur'), L('المشاهدات', 'Vues'), L('آخر تعديل', 'Modifié')],
+-    rows.map((r) => `<tr><td data-l="${esc(L('العنوان', 'Titre'))}"><a href="/admin/articles/${r.id}"><b>${esc(r.t_here || r.t_any || '#' + r.id)}</b></a>${r.featured_slot ? ` <span class="badge">★</span>` : ''}${r.is_breaking ? ` <span class="badge st-rejected">${esc(L('عاجل', 'Urgent'))}</span>` : ''}</td><td>${K.badge(c, r.status)}</td><td>${esc(r.cat_name)}</td><td>${esc(lang === 'ar' ? r.au_ar || r.au_fr : r.au_fr || r.au_ar)}</td><td>${num(r.view_count, lang)}</td><td>${K.dt(c, r.updated_at)}</td></tr>`)).replace('<table>', '<table class="resp">')}
++    rows.map((r) => `<tr><td data-l="${esc(L('العنوان', 'Titre'))}"><a href="/admin/articles/${r.id}"><b>${esc(r.t_here || r.t_any || '#' + r.id)}</b></a>${r.featured_slot ? ` <span class="badge">★</span>` : ''}</td><td>${K.badge(c, r.status)}</td><td>${esc(r.cat_name)}</td><td>${esc(lang === 'ar' ? r.au_ar || r.au_fr : r.au_fr || r.au_ar)}</td><td>${num(r.view_count, lang)}</td><td>${K.dt(c, r.updated_at)}</td></tr>`)).replace('<table>', '<table class="resp">')}
+ <div class="pager">${page > 1 ? `<a href="${qs(page - 1)}">‹</a>` : ''}<span class="cur">${page} / ${pages}</span>${page < pages ? `<a href="${qs(page + 1)}">›</a>` : ''}</div>`;
+   res.send(K.shell(c, { title: L('المقالات', 'Articles'), active: 'articles', body }));
+ });
+@@ -123,7 +123,6 @@ ${req.can('articles.schedule') || req.can('articles.publish') ? `<label>${esc(L(
+ ${editable ? `<label class="btn gh" style="cursor:pointer">+ ${esc(L('رفع صورة أو فيديو', 'Importer une image ou une vidéo'))}<input type="file" accept="image/*,video/*" hidden multiple data-media-file></label> <span class="meta-line" data-media-status role="status"></span>` : ''}
+ ${art ? `<p class="meta-line">${esc(COVER_NOTE[art.cover_kind] || COVER_NOTE.none)}</p>` : ''}
+ </div>
+-<label class="chk"><input type="checkbox" name="is_breaking" value="1" ${(values ? values.is_breaking === '1' : art ? art.is_breaking : false) ? 'checked' : ''} ${dis}> ${esc(L('إظهار في شريط الأخبار المتحرك', 'Afficher dans le bandeau défilant'))}</label>
+ <label class="chk"><input type="checkbox" name="comments_enabled" value="1" ${(values ? values.comments_enabled === '1' : art ? art.comments_enabled : true) ? 'checked' : ''} ${dis}> ${esc(L('السماح بالتعليقات', 'Autoriser les commentaires'))}</label></div>
+ ${buttons}</form>
+ `;
+@@ -145,7 +144,7 @@ ${buttons}</form>
+     if (req.can('articles.delete') || (art.author_id === req.user.id && s === 'draft' && req.can('articles.edit_own'))) a.push(act('delete', L('حذف', 'Supprimer'), 'btn dg', '', L('حذف المقال نهائياً؟', 'Supprimer définitivement ?')));
+     let feat = '';
+     if (req.can('articles.feature') && s === 'published') {
+-      feat = `<form method="post" action="/admin/articles/${art.id}/feature" class="f box">${K.csrfField(c)}<h3>${esc(L('الواجهة', 'Mise en avant'))}</h3><label>${esc(L('موقع الظهور', 'Emplacement'))}<select name="slot"><option value="">${esc(L('بدون', 'Aucun'))}</option><option value="main" ${art.featured_slot === 'main' ? 'selected' : ''}>${esc(L('الخبر الرئيسي', 'Titre principal'))}</option><option value="secondary" ${art.featured_slot === 'secondary' ? 'selected' : ''}>${esc(L('خبر ثانوي', 'Secondaire'))}</option></select></label><label class="chk"><input type="checkbox" name="breaking" value="1" ${art.is_breaking ? 'checked' : ''}> ${esc(L('شريط العاجل', 'Bandeau urgent'))}</label><button class="btn sm">${esc(L('تطبيق', 'Appliquer'))}</button></form>`;
++      feat = `<form method="post" action="/admin/articles/${art.id}/feature" class="f box">${K.csrfField(c)}<h3>${esc(L('الواجهة', 'Mise en avant'))}</h3><label>${esc(L('موقع الظهور', 'Emplacement'))}<select name="slot"><option value="">${esc(L('بدون', 'Aucun'))}</option><option value="main" ${art.featured_slot === 'main' ? 'selected' : ''}>${esc(L('الخبر الرئيسي', 'Titre principal'))}</option><option value="secondary" ${art.featured_slot === 'secondary' ? 'selected' : ''}>${esc(L('خبر ثانوي', 'Secondaire'))}</option></select></label><button class="btn sm">${esc(L('تطبيق', 'Appliquer'))}</button></form>`;
+     }
+     const first = (await db.prepare("SELECT lang, slug FROM article_translations WHERE article_id = ? ORDER BY lang LIMIT 1").get(art.id));
+     const live = s === 'published' ? (await content.availableLangs(art.id)) : null;
+diff --git a/src/routes/admin/misc.js b/src/routes/admin/misc.js
+index 01b7d05..3b5d07e 100644
+--- a/src/routes/admin/misc.js
++++ b/src/routes/admin/misc.js
+@@ -137,7 +137,7 @@ function settingsPage(req, res, err) {
+ <div class="box f"><h3>${esc(L('الإعلانات والتعليقات والعاجل', 'Publicité, commentaires, urgent'))}</h3>${chk('ads_enabled', L('تفعيل الإعلانات', 'Activer les publicités'))}${chk('comments_enabled', L('تفعيل التعليقات', 'Activer les commentaires'))}
+ <div class="row2"><label>${esc(L('وضع التعليقات', 'Mode des commentaires'))}<select name="comments_mode"><option value="moderated" ${s.comments_mode === 'moderated' ? 'selected' : ''}>${esc(L('مراجعة مسبقة', 'Modération préalable'))}</option><option value="open" ${s.comments_mode === 'open' ? 'selected' : ''}>${esc(L('نشر مباشر', 'Publication directe'))}</option></select></label>${inp('comments_max_links', L('أقصى عدد روابط في التعليق', 'Liens max. par commentaire'), 'type="number" min="0" max="5"')}</div>
+ <label>${esc(L('كلمات محظورة (مفصولة بفاصلة)', 'Mots interdits (séparés par des virgules)'))}<input name="comments_banned_words" value="${esc(s.comments_banned_words)}"></label>
+-${chk('breaking_enabled', L('تفعيل شريط العاجل', 'Activer le bandeau urgent'))}<div class="row2"><label>${esc(L('مصدر الشريط', 'Source du bandeau'))}<select name="breaking_mode"><option value="flagged" ${s.breaking_mode === 'flagged' ? 'selected' : ''}>${esc(L('الأخبار المعلّمة عاجلاً', 'Articles marqués urgents'))}</option><option value="latest" ${s.breaking_mode === 'latest' ? 'selected' : ''}>${esc(L('أحدث الأخبار', 'Derniers articles'))}</option></select></label>${inp('breaking_count', L('عدد العناصر', 'Nombre d’éléments'), 'type="number" min="1" max="15"')}</div></div>
++${chk('breaking_enabled', L('تفعيل شريط العاجل', 'Activer le bandeau urgent'))}<div class="row2">${inp('breaking_count', L('عدد الأخبار في الشريط (الأحدث تلقائيًا)', 'Nombre d’éléments'), 'type="number" min="1" max="30"')}</div></div>
+ <div><button class="btn">${esc(L('حفظ الإعدادات', 'Enregistrer'))}</button></div></form>`;
+   res.send(K.shell(c, { title: L('إعدادات الموقع', 'Paramètres du site'), active: 'settings', body }));
+ }
+@@ -154,9 +154,8 @@ router.post('/settings', need('settings.manage'), (req, res) => {
+     out.home_sections = HOME_SECTIONS.map((h) => h[0]).filter((k) => b['sec_' + k]).sort((x, y) => (parseInt(b['ord_' + x], 10) || 99) - (parseInt(b['ord_' + y], 10) || 99)).join(',');
+     for (const k of ['ads_enabled', 'comments_enabled', 'breaking_enabled']) out[k] = b[k] ? '1' : '0';
+     out.comments_mode = b.comments_mode === 'open' ? 'open' : 'moderated';
+-    out.breaking_mode = b.breaking_mode === 'latest' ? 'latest' : 'flagged';
+     out.comments_max_links = String(Math.min(5, Math.max(0, parseInt(b.comments_max_links, 10) || 0)));
+-    out.breaking_count = String(Math.min(15, Math.max(1, parseInt(b.breaking_count, 10) || 5)));
++    out.breaking_count = String(Math.min(30, Math.max(1, parseInt(b.breaking_count, 10) || 10)));
+     if (b.reset_default_cover) out.default_cover = settings.DEFAULTS.default_cover;
+     for (const k of ['logo', 'favicon', 'default_cover']) {
+       const f = req.files?.[k]?.[0];
+diff --git a/src/views/public/layout.js b/src/views/public/layout.js
+index 71a5ed9..61b4c0b 100644
+--- a/src/views/public/layout.js
++++ b/src/views/public/layout.js
+@@ -30,7 +30,11 @@ function layout(ctx, page) {
+   const nav = [`<a href="/${lang}" class="${page.nav === 'home' ? 'on' : ''}">${esc(t('home'))}</a>`]
+     .concat(ctx.cats.map((c) => `<a href="/${lang}/category/${encodeURIComponent(c.slug)}" class="${page.nav === c.slug ? 'on' : ''}">${esc(c.name)}</a>`)).join('');
+   const tkChars = ctx.breaking.reduce((n, a) => n + a.title.length, 0);
+-  const brk = `<div class="brk" role="region" aria-label="${esc(t('breaking'))}" data-ticker="/${lang}/ticker.json"${ctx.breaking.length ? '' : ' hidden'}><div class="w"><em aria-hidden="true"></em><div class="t"><span class="tk" style="--dur:${Math.max(20, Math.round(tkChars * 0.3))}s">${ctx.breaking.map((a) => `<a href="/${lang}/article/${a.id}-${encodeURIComponent(a.slug)}">${esc(a.title)}</a>`).join('<i class="sep" aria-hidden="true"></i>')}</span></div></div></div>`;
++  const SEP = '<i class="sep" aria-hidden="true"></i>';
++  const tkItems = ctx.breaking.map((a) => `<a href="/${lang}/article/${a.id}-${encodeURIComponent(a.slug)}">${esc(a.title)}</a>`).join(SEP) + SEP;
++  // the headlines are written twice: when the first copy has scrolled by, the second one is exactly where it started (endless loop)
++  const tkSegs = `<span class="seg">${tkItems}</span><span class="seg" aria-hidden="true">${tkItems.replace(/<a /g, '<a tabindex="-1" ')}</span>`;
++  const brk = `<div class="brk" role="region" aria-label="${esc(t('breaking'))}" data-ticker="/${lang}/ticker.json"${ctx.breaking.length ? '' : ' hidden'}><div class="w"><em aria-hidden="true"></em><div class="t"><span class="tk" style="--dur:${Math.max(20, Math.round(tkChars * 0.3))}s">${tkSegs}</span></div></div></div>`;
+ 
+   return `<!DOCTYPE html>
+ <html lang="${lang}" dir="${t('dir')}"><head><meta charset="utf-8">
+diff --git a/tests/arabic-only.test.js b/tests/arabic-only.test.js
+index 48243a1..fe37ef6 100644
+--- a/tests/arabic-only.test.js
++++ b/tests/arabic-only.test.js
+@@ -179,3 +179,31 @@ test('upgrade: the generic categories of the first release are replaced by the c
+   assert.equal(out.art, 'الأخبار', 'articles of "عامة" moved to الأخبار');
+   assert.equal(out.again, 10);
+ });
++
++test('ticker: shows every newest article automatically (no flag needed), twice in the markup for an endless loop', async () => {
++  const boss = new Client(); await boss.login('boss');
++  const cat = await db.prepare('SELECT id FROM categories ORDER BY sort_order LIMIT 1').get();
++  for (const t of ['شريط أول', 'شريط ثان', 'شريط ثالث']) {
++    await boss.p('/admin/articles', { title_ar: t, content_ar: '<p>نص</p>', enabled_ar: '1', type: 'news', category_id: String(cat.id), intent: 'publish' });
++    await db.prepare("UPDATE articles SET published_at = datetime('now', ?) WHERE id = (SELECT article_id FROM article_translations WHERE title = ?)").run(`-${4 - (['شريط أول', 'شريط ثان', 'شريط ثالث'].indexOf(t) + 1)} seconds`, t);
++  }
++  const json = JSON.parse((await new Client().get('/ar/ticker.json')).text_);
++  const titles = json.map((x) => x.title);
++  assert.ok(['شريط أول', 'شريط ثان', 'شريط ثالث'].every((t) => titles.includes(t)), 'all three appear');
++  assert.ok(titles.indexOf('شريط ثالث') < titles.indexOf('شريط ثان') && titles.indexOf('شريط ثان') < titles.indexOf('شريط أول'), 'newest first');
++  const html = (await new Client().get('/ar')).text_;
++  assert.equal((html.match(/class="seg"/g) || []).length, 2, 'headlines written twice');
++  assert.ok(!/name="is_breaking"/.test((await boss.get('/admin/articles/new')).text_), 'no manual ticker checkbox');
++});
++
++test('migration 006: ticker count 5 -> 10, automatic category descriptions renamed, custom ones kept', async () => {
++  await db.prepare("INSERT INTO settings (key, value) VALUES ('breaking_count', '5') ON CONFLICT(key) DO UPDATE SET value = '5'").run();
++  const ids = (await db.prepare('SELECT category_id FROM category_translations ORDER BY category_id LIMIT 2').all()).map((r) => r.category_id);
++  await db.prepare("UPDATE category_translations SET description = 'آخر أخبار الأخبار' WHERE category_id = ? AND lang = 'ar'").run(ids[0]);
++  await db.prepare("UPDATE category_translations SET description = 'وصف مخصص' WHERE category_id = ? AND lang = 'ar'").run(ids[1]);
++  await require('../src/db/migrations/006_ticker_and_descriptions.js')(db.client);
++  assert.equal((await db.prepare("SELECT value FROM settings WHERE key = 'breaking_count'").get()).value, '10');
++  const d = async (id) => (await db.prepare("SELECT description FROM category_translations WHERE category_id = ? AND lang = 'ar'").get(id)).description;
++  assert.equal(await d(ids[0]), 'آخر الأخبار المحلية');
++  assert.equal(await d(ids[1]), 'وصف مخصص');
++});

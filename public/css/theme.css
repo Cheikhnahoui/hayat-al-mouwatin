@@ -191,11 +191,12 @@ footer small{border-color:rgba(255,255,255,.14)}
 .brk em{flex:none;display:flex;align-items:center;gap:8px;font-size:14px;letter-spacing:.2px}
 .brk em::before{content:"";width:8px;height:8px;border-radius:50%;background:#fff;animation:tkpulse 1.6s ease-in-out infinite}
 .brk .t{position:relative;overflow:hidden;flex:1;min-width:0;display:flex;align-items:center;-webkit-mask-image:linear-gradient(to right,transparent,#000 26px,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(to right,transparent,#000 26px,#000 calc(100% - 26px),transparent)}
-.brk .t .tk{display:inline-block;min-width:100%;white-space:nowrap;padding:9px 0;color:#fff;font-size:15px;font-weight:700;animation:tkr var(--dur,30s) linear infinite;will-change:transform}
+.brk .t .tk{display:flex;flex:none;width:max-content;white-space:nowrap;padding:9px 0;color:#fff;font-size:15px;font-weight:700;animation:tkr var(--dur,30s) linear infinite;will-change:transform}
 .brk .t:hover .tk,.brk .t:focus-within .tk{animation-play-state:paused}
 .brk .tk a{color:#fff}.brk .tk a:hover,.brk .tk a:focus-visible{color:#ffd9dd;text-decoration:underline}
 .brk .tk .sep{display:inline-block;width:8px;height:8px;margin-inline:24px;background:var(--red);border-radius:1px;transform:rotate(45deg);vertical-align:middle;box-shadow:0 0 0 2px rgba(255,255,255,.2)}
-@keyframes tkr{from{transform:translateX(100%)}to{transform:translateX(-100%)}}
+.brk .tk .seg{display:flex;align-items:center;flex:none;min-width:100vw}
+@keyframes tkr{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @keyframes tkpulse{0%,100%{opacity:1}50%{opacity:.35}}
-@media (max-width:860px){.brk .t{overflow:hidden}.brk .t .tk{animation:tkr var(--dur,30s) linear infinite;display:inline-block;font-size:14px}.brk em{padding:0 12px;font-size:13px}}
-@media (prefers-reduced-motion:reduce){.brk .t .tk{animation:none}.brk .t{overflow-x:auto;-webkit-mask-image:none;mask-image:none}.brk em::before{animation:none}}
+@media (max-width:860px){.brk .t{overflow:hidden}.brk .t .tk{animation:tkr var(--dur,30s) linear infinite;display:flex;font-size:14px}.brk em{padding:0 12px;font-size:13px}}
+@media (prefers-reduced-motion:reduce){.brk .t .tk{animation:none}.brk .tk .seg[aria-hidden]{display:none}.brk .tk .seg{min-width:0}.brk .t{overflow-x:auto;-webkit-mask-image:none;mask-image:none}.brk em::before{animation:none}}
