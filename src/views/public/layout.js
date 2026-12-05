@@ -36,7 +36,7 @@ function layout(ctx, page) {
 <html lang="${lang}" dir="${t('dir')}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
-<meta name="description" content="${esc(desc)}">
+<meta name="description" content="${esc(desc)}">${s.google_site_verification ? `<meta name="google-site-verification" content="${esc(s.google_site_verification)}">` : ''}
 ${page.noindex ? '<meta name="robots" content="noindex,follow">' : '<meta name="robots" content="index,follow,max-image-preview:large">'}
 <link rel="canonical" href="${esc(canonical)}">
 ${hreflang}

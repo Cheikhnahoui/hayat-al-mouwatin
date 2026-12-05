@@ -179,3 +179,16 @@ test('upgrade: the generic categories of the first release are replaced by the c
   assert.equal(out.art, 'الأخبار', 'articles of "عامة" moved to الأخبار');
   assert.equal(out.again, 10);
 });
+
+test('Google Search Console: verification tag set from the admin settings', async () => {
+  const boss = new Client(); await boss.login('boss');
+  assert.ok(!(await new Client().get('/ar')).text_.includes('google-site-verification'), 'no tag by default');
+  assert.ok((await boss.get('/admin/settings')).text_.includes('name="google_site_verification"'));
+  const base = { site_name_ar: 'حياة المواطن', description_ar: 'وصف', contact_email: '', phone: '', seo_keywords_ar: '', color_primary: '#8b1220', color_primary_dark: '#6a0d18', comments_mode: 'moderated' };
+  await boss.p('/admin/settings', { ...base, google_site_verification: '<script>alert(1)</script>' });
+  assert.ok(!(await new Client().get('/ar')).text_.includes('google-site-verification'), 'invalid code rejected');
+  const ok = await boss.p('/admin/settings', { ...base, google_site_verification: '<meta name="google-site-verification" content="abc123_DEF-456xyz" />' });
+  assert.equal(ok.headers.get('location'), '/admin/settings?m=saved');
+  assert.ok((await new Client().get('/ar')).text_.includes('<meta name="google-site-verification" content="abc123_DEF-456xyz">'), 'tag is on the home page');
+});
+

@@ -121,7 +121,7 @@ src/routes/admin/      /admin (dashboard, articles, categories + tags, media, ad
 src/views/             server-rendered templates (public + admin)
 src/i18n/              Arabic interface dictionary
 public/                css (site, theme, arabic, admin), client js, logo, default cover
-tests/arabic-only.test.js   end-to-end tests (7)
+tests/arabic-only.test.js   end-to-end tests (8)
 legacy/                original prototype
 ```
 
@@ -155,6 +155,6 @@ scrypt password hashing · server-side sessions (hashed token, httpOnly, SameSit
 npm test      # node --test tests/arabic-only.test.js
 ```
 
-Seven end-to-end tests run against a temporary database: publishing with a category, rejection of an invalid category, category pages / menu / sitemap and the `/fr` redirect, the ticker markup, the Arabic-only admin screens with the category manager, and two upgrade paths: a database that lost its categories, and one that got the first release's generic categories (`tests/fixtures/003_removed_migration.sql` reproduces what the removed migration did).
+Eight end-to-end tests run against a temporary database: publishing with a category, rejection of an invalid category, category pages / menu / sitemap and the `/fr` redirect, the ticker markup, the Arabic-only admin screens with the category manager, the Google Search Console verification tag, and two upgrade paths: a database that lost its categories, and one that got the first release's generic categories (`tests/fixtures/003_removed_migration.sql` reproduces what the removed migration did).
 
 See [`docs/PROGRESS.md`](docs/PROGRESS.md) for the checklist and follow-ups.

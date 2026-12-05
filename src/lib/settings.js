@@ -15,6 +15,7 @@ const DEFAULTS = {
   available_langs: 'ar',
   home_sections: 'hero,latest,popular,trending,categories,interviews,investigations,opinions,videos',
   seo_keywords_ar: '',
+  google_site_verification: '',   // Google Search Console HTML-tag verification code
   seo_default_image: '/img/logo.png',
   default_cover: '/img/default-cover.jpg',   // visual used by every article that has no image and no video
   ads_enabled: '1',
