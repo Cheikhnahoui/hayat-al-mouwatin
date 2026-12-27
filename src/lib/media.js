@@ -15,6 +15,8 @@ const config = require('../config');
 const useDb = config.isVercel || !!config.blobToken;
 const MIME = { webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', webm: 'video/webm' };
 const DEFAULT_COVER = path.join(config.root, 'public/img/default-cover.jpg');
+// Pictures from the site's Facebook page, shown only while the original cannot be read from Blob: <24 hex id>.webp
+const STAND_INS = path.join(config.root, 'public/img/stand-ins');
 const BLOB_TIMEOUT_MS = 8000;
 function blobBase() {
   if (config.blobBaseUrl) return config.blobBaseUrl;
@@ -78,7 +80,8 @@ function serve(ready) {
     if (old) return sendFile(req, res, old);
     res.set('Cache-Control', 'public, max-age=300, s-maxage=3600');
     if (!MIME[name.split('.').pop()].startsWith('image/')) return res.status(404).end();
-    res.sendFile(DEFAULT_COVER, { cacheControl: false });
+    const standIn = path.join(STAND_INS, `${name.slice(0, 24)}.webp`);
+    res.sendFile(fs.existsSync(standIn) ? standIn : DEFAULT_COVER, { cacheControl: false });
   });
   return r;
 }
