@@ -42,7 +42,7 @@ Passwords need at least 10 characters with letters and digits. No credentials ar
 | `SITE_URL` | Public URL (canonical links, sitemap, Open Graph) |
 | `DATABASE_PATH` | Local SQLite file (default `./data/hayat.db`), used when `DATABASE_URL` is empty |
 | `DATABASE_URL`, `DATABASE_AUTH_TOKEN` | Hosted libSQL / Turso database (required on Vercel) |
-| `BLOB_READ_WRITE_TOKEN` | Vercel Blob store for uploads (set automatically by Vercel) |
+| `BLOB_READ_WRITE_TOKEN` | Old Vercel Blob store: only read, to copy earlier uploads into the database (set automatically by Vercel) |
 | `BLOB_PUBLIC_URL` | Optional override of the public Blob URL |
 | `CRON_SECRET` | Protects `/api/cron` |
 | `UPLOAD_DIR` | Media folder (default `./data/uploads`) |
@@ -68,7 +68,7 @@ npm start                              # or: pm2 start src/server.js --name haya
 
 ## Deploying on Vercel
 
-Vercel runs the app as a serverless function, so it needs a hosted database (Turso) and cloud file storage (Vercel Blob). Everything else is already wired (`vercel.json`, `api/index.js`).
+Vercel runs the app as a serverless function, so it needs a hosted database (Turso), which also stores the uploaded files (table `media_files`). Everything else is already wired (`vercel.json`, `api/index.js`).
 
 1. **Database (Turso).** Create a free account at turso.tech, then create a database and a token:
    ```bash
@@ -77,7 +77,7 @@ Vercel runs the app as a serverless function, so it needs a hosted database (Tur
    turso db tokens create hayat       # -> DATABASE_AUTH_TOKEN
    ```
 2. **Vercel project.** Import the GitHub repo in Vercel (Framework preset: *Other*; no build command needed).
-3. **Blob store.** In the project: *Storage -> Create -> Blob*, connect it to the project. This adds `BLOB_READ_WRITE_TOKEN` automatically.
+3. **Uploaded files** need no setup: they are kept in the database and cached by Vercel's CDN. A Blob store connected earlier must stay connected until its files have been copied (each one is copied the first time it is requested).
 4. **Environment variables** (Project -> Settings -> Environment Variables, Production):
 
    | Name | Value |
@@ -88,7 +88,7 @@ Vercel runs the app as a serverless function, so it needs a hosted database (Tur
    | `DATABASE_AUTH_TOKEN` | from step 1 |
    | `CRON_SECRET` | any long random string |
 
-   `NODE_ENV`, `VERCEL` and `BLOB_READ_WRITE_TOKEN` are provided by Vercel.
+   `NODE_ENV` and `VERCEL` are provided by Vercel.
 5. **Deploy**, then create the first Super Admin **from your own computer**, pointing at the same database. Put `DATABASE_URL` and `DATABASE_AUTH_TOKEN` in your local `.env` (and `NODE_ENV=development`), then run `npm run create-admin`. The schema is created automatically on the first request (and by this command).
 6. Open `https://your-site.vercel.app/admin`.
 

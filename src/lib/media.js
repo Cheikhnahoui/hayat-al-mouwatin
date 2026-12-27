@@ -7,44 +7,85 @@ const sharp = require('sharp');
 const db = require('../db');
 const config = require('../config');
 
-// ---- storage backend: Vercel Blob when BLOB_READ_WRITE_TOKEN is set, local disk otherwise ----
-const useBlob = !!config.blobToken;
+// ---- storage backend ----
+// On Vercel, uploaded files live in the database (media_files) and are served by this app with long CDN caching, so a
+// file is read from the database about once per region and deployment. With `npm start`, they live on the local disk.
+// Vercel Blob is only an old source: files uploaded there before are copied to the database the first time they are
+// asked for. While Blob is suspended the site's default cover is shown in place of a missing image.
+const useDb = config.isVercel || !!config.blobToken;
+const MIME = { webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', webm: 'video/webm' };
+const DEFAULT_COVER = path.join(config.root, 'public/img/default-cover.jpg');
+const BLOB_TIMEOUT_MS = 8000;
 function blobBase() {
   if (config.blobBaseUrl) return config.blobBaseUrl;
   // token format: vercel_blob_rw_<storeId>_<secret>
   const m = /^vercel_blob_rw_([a-z0-9]+)_/i.exec(config.blobToken);
   return m ? `https://${m[1].toLowerCase()}.public.blob.vercel-storage.com` : '';
 }
-const blobHost = () => (useBlob && blobBase() ? new URL(blobBase()).origin : '');
-if (!useBlob) { try { fs.mkdirSync(config.uploadDir, { recursive: true }); } catch { /* read-only file system */ } }
+if (!useDb) { try { fs.mkdirSync(config.uploadDir, { recursive: true }); } catch { /* read-only file system */ } }
+
+const saveToDb = (name, buffer, mime) => db.prepare('INSERT INTO media_files (name, mime, data) VALUES (?,?,?) ON CONFLICT(name) DO UPDATE SET mime = excluded.mime, data = excluded.data').run(name, mime, buffer);
 
 async function storeFile(name, buffer, contentType) {
-  if (useBlob) {
-    const { put } = require('@vercel/blob');
-    await put(`uploads/${name}`, buffer, { access: 'public', token: config.blobToken, contentType, addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 31536000 });
-  } else {
-    await fs.promises.writeFile(path.join(config.uploadDir, name), buffer);
-  }
+  if (useDb) await saveToDb(name, buffer, contentType);
+  else await fs.promises.writeFile(path.join(config.uploadDir, name), buffer);
 }
 async function removeFile(name) {
-  try {
-    if (useBlob) { const { del } = require('@vercel/blob'); await del(`${blobBase()}/uploads/${name}`, { token: config.blobToken }); }
-    else await fs.promises.unlink(path.join(config.uploadDir, path.basename(name)));
-  } catch { /* already gone */ }
-}
-// express handler for /uploads/*
-function serve() {
-  if (useBlob) {
-    const r = express.Router();
-    r.get('/:file', (req, res) => {
-      const f = path.basename(req.params.file);
-      if (!/^[\w.-]+$/.test(f)) return res.status(404).end();
-      res.set('Cache-Control', 'public, max-age=31536000, immutable').redirect(302, `${blobBase()}/uploads/${f}`);
-    });
-    return r;
+  if (!useDb) { await fs.promises.unlink(path.join(config.uploadDir, path.basename(name))).catch(() => { /* already gone */ }); return; }
+  await db.prepare('DELETE FROM media_files WHERE name = ?').run(name);
+  if (config.blobToken) {
+    try { const { del } = require('@vercel/blob'); await del(`${blobBase()}/uploads/${name}`, { token: config.blobToken }); } catch { /* already gone, or Blob is suspended */ }
   }
-  return express.static(config.uploadDir, { maxAge: '30d', immutable: true, index: false, dotfiles: 'deny', setHeaders: (res) => res.set('X-Content-Type-Options', 'nosniff') });
 }
+
+// Copy one old file from Vercel Blob to the database. null when Blob does not give it.
+async function importFromBlob(name) {
+  if (!blobBase()) return null;
+  try {
+    const r = await fetch(`${blobBase()}/uploads/${name}`, { signal: AbortSignal.timeout(BLOB_TIMEOUT_MS) });
+    if (!r.ok) return null;
+    const file = { mime: MIME[name.split('.').pop()], data: Buffer.from(await r.arrayBuffer()) };
+    await saveToDb(name, file.data, file.mime);
+    return file;
+  } catch (e) { console.error('[media] import from Blob failed:', name, e.message); return null; }
+}
+
+function sendFile(req, res, file) {
+  res.set({ 'Content-Type': file.mime, 'Cache-Control': 'public, max-age=31536000, s-maxage=31536000, immutable', 'X-Content-Type-Options': 'nosniff', 'Accept-Ranges': 'bytes' });
+  const ranges = req.range(file.data.length); // Safari plays a video only when byte ranges work
+  if (ranges === -1) return res.status(416).set('Content-Range', `bytes */${file.data.length}`).end();
+  if (Array.isArray(ranges) && ranges.type === 'bytes' && ranges.length === 1) {
+    const { start, end } = ranges[0];
+    return res.status(206).set('Content-Range', `bytes ${start}-${end}/${file.data.length}`).end(file.data.subarray(start, end + 1));
+  }
+  res.set('Content-Length', String(file.data.length)).end(file.data);
+}
+
+// express handler for /media-files/* and /uploads/*
+function serve(ready) {
+  if (!useDb) return express.static(config.uploadDir, { maxAge: '30d', immutable: true, index: false, dotfiles: 'deny', setHeaders: (res) => res.set('X-Content-Type-Options', 'nosniff') });
+  const r = express.Router();
+  r.get('/:file', async (req, res) => {
+    const name = req.params.file;
+    if (!/^[\w-]+\.(webp|gif|mp4|webm)$/.test(name)) return res.status(404).end();
+    await ready();
+    const row = await db.prepare('SELECT mime, data FROM media_files WHERE name = ?').get(name);
+    if (row) return sendFile(req, res, { mime: row.mime, data: Buffer.from(row.data) });
+    // only names the site knows are looked up in Blob, so invented addresses cannot use up its quota
+    const known = await db.prepare('SELECT 1 AS ok FROM media WHERE file = @n OR thumb = @n OR medium = @n').get({ n: name });
+    if (!known) return res.status(404).end();
+    const old = await importFromBlob(name);
+    if (old) return sendFile(req, res, old);
+    res.set('Cache-Control', 'public, max-age=300, s-maxage=3600');
+    if (!MIME[name.split('.').pop()].startsWith('image/')) return res.status(404).end();
+    res.sendFile(DEFAULT_COVER, { cacheControl: false });
+  });
+  return r;
+}
+
+// Browsers that visited before still remember a permanent redirect from /uploads/x to Vercel Blob. Pages therefore
+// point to /media-files/x; the database keeps /uploads/x, which also still works.
+const publicUrls = (html) => html.replace(/\/uploads\/(?=[\w-]+\.(?:webp|gif|mp4|webm)\b)/g, '/media-files/');
 
 // detect real type from magic bytes (never trust client mime / extension)
 function sniff(buf) {
@@ -118,4 +159,4 @@ async function attachPoster(videoId, posterRow) {
 
 const url = (m, size = 'file') => (m ? '/uploads/' + (m[size] || m.file) : null);
 
-module.exports = { attachPoster, deleteVideoPoster, saveUpload, deleteMediaFiles, url, sniff, serve, blobHost, storeFile };
+module.exports = { attachPoster, deleteVideoPoster, saveUpload, deleteMediaFiles, url, sniff, serve, publicUrls, storeFile };
