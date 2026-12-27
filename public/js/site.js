@@ -40,7 +40,7 @@
       });
       track.appendChild(seg);
     }
-    track.style.setProperty('--dur', Math.max(20, Math.round(chars * 0.3)) + 's');
+    track.style.setProperty('--dur', Math.max(27, Math.round(chars * 0.4)) + 's');
     bar.hidden = false;
   }
   function poll() {

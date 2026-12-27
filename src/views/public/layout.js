@@ -34,7 +34,7 @@ function layout(ctx, page) {
   const tkItems = ctx.breaking.map((a) => `<a href="/${lang}/article/${a.id}-${encodeURIComponent(a.slug)}">${esc(a.title)}</a>`).join(SEP) + SEP;
   // the headlines are written twice: when the first copy has scrolled by, the second one is exactly where it started (endless loop)
   const tkSegs = `<span class="seg">${tkItems}</span><span class="seg" aria-hidden="true">${tkItems.replace(/<a /g, '<a tabindex="-1" ')}</span>`;
-  const brk = `<div class="brk" role="region" aria-label="${esc(t('breaking'))}" data-ticker="/${lang}/ticker.json"${ctx.breaking.length ? '' : ' hidden'}><div class="w"><em aria-hidden="true"></em><div class="t"><span class="tk" style="--dur:${Math.max(20, Math.round(tkChars * 0.3))}s">${tkSegs}</span></div></div></div>`;
+  const brk = `<div class="brk" role="region" aria-label="${esc(t('breaking'))}" data-ticker="/${lang}/ticker.json"${ctx.breaking.length ? '' : ' hidden'}><div class="w"><em aria-hidden="true"></em><div class="t"><span class="tk" style="--dur:${Math.max(27, Math.round(tkChars * 0.4))}s">${tkSegs}</span></div></div></div>`;
 
   return `<!DOCTYPE html>
 <html lang="${lang}" dir="${t('dir')}"><head><meta charset="utf-8">
@@ -54,7 +54,7 @@ ${page.extraHead || ''}
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/arabic.css?v=1">
 <link rel="stylesheet" href="/css/site.css?v=1">
-<link rel="stylesheet" href="/css/theme.css?v=1">
+<link rel="stylesheet" href="/css/theme.css?v=2">
 <style>:root{--red:${safeColor(s.color_primary, '#8b1220')};--red2:${safeColor(s.color_primary_dark, '#6a0d18')}}</style>
 ${page.jsonld ? `<script type="application/ld+json">${JSON.stringify(page.jsonld).replace(/</g, '\\u003c')}</script>` : ''}
 </head><body>
@@ -72,7 +72,7 @@ ${ctx.adTop ? `<div class="w">${adSlot(ctx, ctx.adTop)}</div>` : ''}
 <div><h4>${esc(t('contact'))}</h4>${s.contact_email ? `<a href="mailto:${esc(s.contact_email)}">${esc(s.contact_email)}</a>` : ''}${s.phone ? `<a href="tel:${esc(s.phone.replace(/\s/g, ''))}">${esc(s.phone)}</a>` : ''}<h4 style="margin-top:12px">${esc(t('follow'))}</h4><div class="soc-list">${SOC.filter(([k]) => s['social_' + k]).map(([k, n]) => `<a href="${esc(s['social_' + k])}" target="_blank" rel="noopener nofollow me">${n}</a>`).join('')}</div></div>
 ${ctx.adFooter ? `<div style="grid-column:1/-1">${adSlot(ctx, ctx.adFooter)}</div>` : ''}
 </div></footer>
-<script src="/js/site.js" defer></script>
+<script src="/js/site.js?v=2" defer></script>
 </body></html>`;
 }
 
